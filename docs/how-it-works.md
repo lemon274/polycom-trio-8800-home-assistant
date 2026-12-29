@@ -14,13 +14,12 @@
 
 **The app** (`app/`) is a small Android 4.4 app. Poly's own settings can download and allow one custom app, and `tools/trio.py` uses them. It runs next to the phone software, in its own process. The phone cancels its own speaker from the microphone, which is why it hears you over music.
 
-**Wake word** (`Detector.java`). Two microWakeWord models listen together. "Okay Nabu" is strict. "Hey Nabu" is looser and also recognises "Okay Nabu". The phone wakes when:
+**Wake word** (`Detector.java`). Two microWakeWord models listen together. "Okay Nabu" is strict. "Hey Nabu" is looser: it also recognises "Okay Nabu", but on its own it takes "hey man" for "Hey Nabu". So a third, very small network (`Check.java`, `models/check.bin`) looks at the last second of sound and decides whether it really was "Nabu". It only runs when one of the others is already sure. The phone wakes when:
 
-- the strict model is at least 90% sure, or
-- the strict model is at least 40% sure and the loose one agrees within 0.4 seconds, or
-- the loose one stays sure for 0.4 seconds (0.1 over music, where a mistake only pauses the song).
+- the strict model is at least 90% sure and the check does not object, or
+- the loose one is at least 97% sure and the check is at least 80% sure.
 
-Measured with computer-generated voices and recorded dinner-party chatter: "Okay Nabu" 440 of 450, "Hey Nabu" 629 of 630, and no false alarms in 8.6 hours. "Hey man" and similar do wake it. The measurements are a guide, not a promise for your room.
+Measured with computer-generated voices and recorded dinner-party chatter: "Okay Nabu" 440 of 450, "Hey Nabu" 626 of 630, similar phrases such as "hey man", "hey now" and "okay now" 3 of 156 (not counting ones that contain the sound "Naboo"), and no false alarms in 4.4 hours of chatter. The measurements are a guide, not a promise for your room.
 
 **A request** (`VoiceCall.java`, `endpoint.py`). After the wake word the app opens a direct SIP call to Home Assistant, sends the microphone as Opus and plays what comes back. The microphone stays open while connecting, so nothing you say in the same breath is lost. No SIP account or server is involved, and the phone's own lines are not used.
 

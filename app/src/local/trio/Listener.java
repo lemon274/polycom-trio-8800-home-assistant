@@ -210,6 +210,9 @@ public final class Listener extends Service implements VoiceCall.Audio {
         log("volume "+manager.getStreamVolume(AudioManager.STREAM_MUSIC)+" of "+manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         short[] frame=new short[320];
         int frames=0;
+        Detector probe=new Detector(this);
+        log("wake check takes "+probe.time()+" ms");
+        probe.close();
         while(running){
             Detector detector=new Detector(this);
             boolean woke=false;
@@ -218,14 +221,14 @@ public final class Listener extends Service implements VoiceCall.Audio {
                 while(running){
                     read(frame);
                     boolean busy=music.active();
-                    boolean wake=detector.accept(frame,0,busy)||detector.accept(frame,160,busy);
+                    boolean wake=detector.accept(frame,0)||detector.accept(frame,160);
                     peakScore=detector.peak*100/1275;
                     measure(frame);
-                    if(++frames>=100){log(shape()+" score="+peakScore+"% hey="+detector.heyPeak*100/1275+"%"+(busy?" with music":""));frames=0;}
+                    if(++frames>=100){log(shape()+" score="+peakScore+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"%"+(busy?" with music":""));frames=0;}
                     if(wake){
                         music.hold(true);
                         // The phone cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
-                        sounds.play(sounds.wake,false);wakes++;log("WAKE "+wakes+" "+detector.reason+" "+peakScore+"%");woke=true;break;}
+                        sounds.play(sounds.wake,false);wakes++;log("WAKE "+wakes+" "+detector.reason+" "+peakScore+"% check="+(int)(detector.checkPeak*100)+"%");woke=true;break;}
                 }
             }catch(IOException e){
                 if(!running)return;

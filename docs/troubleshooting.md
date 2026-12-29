@@ -7,8 +7,8 @@ Start with `python3 tools/trio.py log`. The log is short, so look soon after the
 | The phone never downloads the app | The firewall on the computer, a wrong `BUILD_IP`, or `APP_VERSION` was not raised. `apps.android.appSwitcher.enabled` must be `1`; the custom app setting alone does nothing. |
 | It downloads but the old version stays | `APP_VERSION` was not raised, or the app was signed with another key. For a new key, run `tools/trio.py undo` first. |
 | The app says the microphone is muted, or shows no signal | Android's mute flag is always on for this phone and is ignored. Check Poly's own Mute key and that no call is active. |
-| No reaction to the wake word | See `score=` and `hey=` in the log. High scores without `WAKE` are near misses: speak a little closer or lower `SURE` in `Detector.java` (1275 is 100%). Scores near 0 mean it did not hear the phrase. |
-| It wakes by itself | See which rule fired in the `WAKE` line. If it is `hey`, set `WITH_HEY_NABU=0`, run `app/setup.sh` and build again. |
+| No reaction to the wake word | See `score=` and `hey=` in the log. High scores without `WAKE` are near misses: speak a little closer. If `hey=` is high and `check=` is just under the limit, lower `AGREE` in `Detector.java` a little. Scores near 0 mean it did not hear the phrase. |
+| It wakes by itself | See which rule fired in the `WAKE` line. If it is `hey`, raise `AGREE` in `Detector.java`, or set `WITH_HEY_NABU=0`, run `app/setup.sh` and build again. |
 | It wakes, then gives up with a falling tone | Home Assistant did not answer. Look for `Trio Local disabled` in its log, and check that UDP 15060 and 15062 can pass between the two. |
 | It hears you but the answer is an error | Try the same words in Home Assistant's Assist window. Settings, Voice assistants, Debug shows each step. |
 | Answers are slow | The Debug page shows the time per step. Language models with long answers are the usual reason. Ask for short replies. |

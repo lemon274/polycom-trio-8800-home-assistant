@@ -29,7 +29,7 @@ You need:
 
 - This is a hobby project, not a Poly or Home Assistant product. It puts your own app on the phone using settings the phone already has. Those settings can be undone with `tools/trio.py undo`.
 - Audio between the phone and Home Assistant is **not encrypted**. Use it on a home network you trust, and never open its ports to the internet.
-- "Hey Nabu" also reacts to things like "hey man". Turn it off with `WITH_HEY_NABU=0`.
+- Phrases like "hey man" are filtered out, but something that sounds very close to "Nabu" can still wake it now and then. For "Okay Nabu" only, set `WITH_HEY_NABU=0`.
 - This is a tidied copy of a setup that is in use on a real phone. The addresses and names were moved into settings afterwards: the app builds from scratch and the tests pass, but this exact copy has not been through a first install on a fresh phone.
 - Not tested: other Trio models, other firmware, Wi-Fi, music during phone calls, and whether the Mute key stops the wake word.
 

@@ -112,9 +112,9 @@ python3 tools/trio.py log
 
 | Line | Meaning |
 |---|---|
-| `WAKE 1 okay 97%` | Heard the wake word, and which rule matched |
+| `WAKE 1 okay 97% check=99%` | Heard the wake word, and which rule matched |
 | `voice turn 1 finished … levels=0014787…` | One request. `levels` is loudness per tenth of a second, 0 to 9 |
-| `peak=… score=82% hey=95%` | Written every 2 seconds. The best scores since the last wake show near misses |
+| `peak=… score=82% hey=95% check=60%` | Written every 2 seconds. The best scores since the last wake show near misses |
 
 The log never contains audio or words. What was understood is in Home Assistant: Settings, Voice assistants, Trio Local, Debug.
 

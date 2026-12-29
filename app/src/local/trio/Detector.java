@@ -9,23 +9,31 @@ import java.io.ByteArrayOutputStream;
 /**
  * On-device wake word. No file writes or network access.
  * Two models listen together. "nabu" is strict and trained on Okay Nabu. "hey" is trained on Hey Nabu, but also
- * knows Okay Nabu, and mistakes "hey man" for it. Wakes when:
+ * knows Okay Nabu, and mistakes "hey man" for it, so {@link Check} has to agree that it ended in "Nabu". Wakes when:
  *  - nabu is at least 90% sure, or
- *  - nabu is at least 40% sure and hey is sure within 0.4 s, which catches quieter or higher voices, or
- *  - hey is sure for 0.4 s in a row (0.1 s over music, where a mistake only pauses the song).
+ *  - hey is sure and Check agrees.
  */
 final class Detector implements Closeable {
-    private static final int SURE=1148,HALF=510,HEY=1237,HEY_LONG=5049,NEAR=40;
+    private static final int SURE=1148,HEY=1237;
+    static float AGREE=.8f, DENY=.3f;
     private long network, hey, state;
     private final byte[] features = new byte[40];
     private final byte[] input = new byte[120];
     private final int[] scores = new int[5];
     // Hey Nabu takes two feature rows per step, Okay Nabu three.
     private final byte[] heyInput = new byte[80];
-    private final int[] heyScores = new int[20];
-    private int index, sum, offset, heyIndex, heySum, heyLong, heyOffset;
-    private int now, lastHalf=-1000, lastHey=-1000; // in 10 ms feature rows
+    private final int[] heyScores = new int[5];
+    private int index, sum, offset, heyIndex, heySum, heyOffset;
+    private Check check;
+    // The last three opinions, taken 20 ms apart; the average has to pass.
+    private final float[] opinions=new float[3];
+    private int opinion;
+    private boolean agreed, okayed;
     int peak, heyPeak;
+    /** Highest average opinion since the log last asked. */
+    float checkPeak;
+    /** Highest single opinion while nabu was sure. */
+    float okayPeak;
     /** Which rule fired. */
     String reason="";
 
@@ -35,6 +43,7 @@ final class Detector implements Closeable {
         // Optional. Without it only Okay Nabu works, with the strict rule.
         try { hey=load(context,"hey.tflite"); } catch(java.io.FileNotFoundException e) { hey=0; }
         if(hey==0) android.util.Log.i("TrioLocal","hey model unavailable");
+        if(hey!=0) check=new Check(context.getAssets().open("check.bin"));
         state=Native.create();
         if(state==0) { close(); throw new IOException("Audio frontend unavailable"); }
     }
@@ -48,11 +57,10 @@ final class Detector implements Closeable {
         return Native.wakeCreate(model.toByteArray());
     }
 
-    boolean accept(short[] samples, int pos, boolean music) throws IOException {
+    boolean accept(short[] samples, int pos) throws IOException {
         int status=Native.features(state,samples,pos,features);
         if(status<0) throw new IOException("Invalid microphone frame");
         if(status==0) return false;
-        now++;
         hey();
         System.arraycopy(features,0,input,offset,40);
         offset=(offset+40)%120;
@@ -63,27 +71,48 @@ final class Detector implements Closeable {
             scores[index]=value;
             index=(index+1)%scores.length;
             peak=Math.max(peak,sum);
-            if(sum>=HALF) lastHalf=now;
+            okayed=sum>=SURE&&okayed();
         }
-        if(sum>=SURE) reason="okay";
-        else if(now-lastHalf<NEAR&&now-lastHey<NEAR) reason="both";
-        else if(heyLong>=HEY_LONG||music&&heySum>=HEY) reason="hey";
+        if(okayed) reason="okay";
+        else if(agreed) reason="hey";
         else return false;
         return true;
     }
 
+    /** "Okay now" can fool the strict model as well, so Check may refuse it. */
+    private boolean okayed() {
+        if(check==null) return true;
+        float score=check.score();
+        okayPeak=Math.max(okayPeak,score);
+        return score>=DENY;
+    }
+
     private void hey() {
         if(hey==0) return;
+        check.add(features);
         System.arraycopy(features,0,heyInput,heyOffset,40);
         heyOffset=(heyOffset+40)%80;
         if(heyOffset!=0) return;
         int value=Math.max(0,Native.infer(hey,heyInput)), n=heyScores.length;
-        heySum+=value-heyScores[(heyIndex+n-5)%n];
-        heyLong+=value-heyScores[heyIndex];
+        heySum+=value-heyScores[heyIndex];
         heyScores[heyIndex]=value;
         heyIndex=(heyIndex+1)%n;
         heyPeak=Math.max(heyPeak,heySum);
-        if(heySum>=HEY) lastHey=now;
+        if(heySum<HEY) { opinions[0]=opinions[1]=opinions[2]=0; agreed=false; return; }
+        opinions[opinion]=check.score();
+        opinion=(opinion+1)%3;
+        float average=(opinions[0]+opinions[1]+opinions[2])/3;
+        checkPeak=Math.max(checkPeak,average);
+        agreed=average>=AGREE;
+    }
+
+    /** Milliseconds one opinion takes on this phone. Must stay under 20. */
+    long time() {
+        if(check==null) return 0;
+        for(int i=0;i<20;i++) check.score();
+        long start=System.nanoTime();
+        for(int i=0;i<10;i++) check.score();
+        return (System.nanoTime()-start)/10000000;
     }
 
     public void close() {

@@ -1,6 +1,6 @@
 # Third-party work
 
-None of this is stored in the repository. `app/setup.sh` downloads it at fixed versions.
+None of the software below is stored in the repository. `app/setup.sh` downloads it at fixed versions.
 
 | What | From | Terms |
 |---|---|---|
@@ -12,5 +12,7 @@ None of this is stored in the repository. `app/setup.sh` downloads it at fixed v
 | FlatBuffers | bundled with TensorFlow Lite Micro | Apache 2.0 |
 | Opus | [opus-codec.org](https://opus-codec.org/) | BSD 3-Clause |
 | Android SDK and NDK | [developer.android.com](https://developer.android.com/studio/terms) | Android SDK licence. Running the setup script means accepting it |
+
+`app/models/check.bin` was made for this project. It is a small network trained only on computer-generated speech from [Piper](https://github.com/OHF-Voice/piper1-gpl) voices and on background features from the [CHiME-6](https://openslr.org/150/) dinner-party recordings. No recording of a real person using this phone was used. Some of those voices and recordings have their own terms, including non-commercial ones, so check them before any commercial use.
 
 The app includes the licence texts of the parts it contains. Poly, Trio, YouTube and Home Assistant are trademarks of their owners. This project is not connected to them.
