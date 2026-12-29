@@ -1,12 +1,25 @@
-# Okay Nabu on a Poly Trio 8800
+# Okay Nabu on a Polycom Trio 8800 (Poly Trio 8800)
 
-Turns a Poly Trio 8800 conference phone into a hands-free voice assistant and music speaker for [Home Assistant](https://www.home-assistant.io/). The phone keeps its original firmware.
+Turns a Polycom Trio 8800 conference phone, now sold under the name Poly, into a hands-free voice assistant and music speaker for [Home Assistant](https://www.home-assistant.io/). The phone keeps its original firmware.
 
 - Say **"Okay Nabu"** or **"Hey Nabu"** and your request in one breath. No tapping.
 - The wake word runs **on the phone**. Nothing is sent anywhere until it hears it.
 - Speech recognition, the assistant and the voice are whatever your Home Assistant uses, local or not.
 - When the assistant asks you something, just answer. No second wake word.
 - Music plays through Music Assistant. Say "play…", "skip", "volume 50", "what song is this". Talking to it pauses the song.
+
+## Problems this solves
+
+You may be here because you searched for one of these on a Polycom Trio 8800:
+
+- Getting a **wake word** such as "Okay Nabu" to work on the phone's own microphones, without tapping the screen.
+- Using the phone as a **Home Assistant** voice satellite, or as a **Music Assistant** speaker, over Ethernet instead of Bluetooth.
+- **Installing your own Android app (APK)** on it with Poly's own UC Software settings. The custom app setting does nothing until `apps.android.appSwitcher.enabled` is `1`.
+- The screen **looping** after setting `apps.android.primaryApp` to `Custom`.
+- Android always reporting the **microphone as muted**, although it works.
+- The phone's screen turning **sideways** after opening an app.
+
+The last ones are explained in [docs/troubleshooting.md](docs/troubleshooting.md). Stuck on something else? [Open an issue](https://github.com/lemon274/trio8800-nabu/issues), but leave out passwords and your configuration files.
 
 ## Set it up
 
@@ -20,7 +33,7 @@ You need:
 
 | | |
 |---|---|
-| **Phone** | Poly Trio 8800 on Ethernet, with its administrator password. Tested only on UC Software 7.2.6.0019. |
+| **Phone** | Polycom / Poly Trio 8800 on Ethernet, with its administrator password. Tested only on UC Software 7.2.6.0019. |
 | **Home Assistant** | Tested on 2026.12.3, Home Assistant OS, with a working voice assistant. |
 | **Computer** | Linux, x86-64, about 5 GB free, JDK 17. Only needed to build and install the app. |
 | **Music** (optional) | Music Assistant and a music service. Tested with YouTube Music Premium. |

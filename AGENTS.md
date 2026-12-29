@@ -1,6 +1,6 @@
 # Setup guide for agents
 
-You are setting up a Poly Trio 8800 as a hands-free Home Assistant voice assistant. Work through the steps in order and check each one before moving on. The person may not be technical: do what you can yourself, and ask for one thing at a time.
+You are setting up a Polycom Trio 8800 (also called Poly Trio 8800) as a hands-free Home Assistant voice assistant. Work through the steps in order and check each one before moving on. The person may not be technical: do what you can yourself, and ask for one thing at a time.
 
 ## Rules
 
