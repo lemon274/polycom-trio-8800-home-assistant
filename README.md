@@ -19,7 +19,7 @@ You may be here because you searched for one of these on a Polycom Trio 8800:
 - Android always reporting the **microphone as muted**, although it works.
 - The phone's screen turning **sideways** after opening an app.
 
-The last ones are explained in [docs/troubleshooting.md](docs/troubleshooting.md). Stuck on something else? [Open an issue](https://github.com/lemon274/trio8800-nabu/issues), but leave out passwords and your configuration files.
+The last ones are explained in [docs/troubleshooting.md](docs/troubleshooting.md). Stuck on something else? [Open an issue](https://github.com/lemon274/polycom-trio-8800-home-assistant/issues), but leave out passwords and your configuration files.
 
 ## Set it up
 
