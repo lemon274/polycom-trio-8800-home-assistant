@@ -280,3 +280,37 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(
                 self.server.transport.sendto.call_args.args[0].startswith(b"BYE ")
             )
+
+
+OPTIONS = {"host": HOST, "phone": PHONE, "pipeline": "x", "wake_word": False}
+
+
+class StartTests(unittest.IsolatedAsyncioTestCase):
+    async def test_startup_retries_until_it_works(self):
+        tasks = []
+        hass = NS(
+            data={},
+            bus=NS(async_listen_once=Mock()),
+            async_create_background_task=lambda coro, name: tasks.append(
+                asyncio.create_task(coro)
+            ),
+        )
+        checks = Mock(side_effect=[ValueError("Missing pipeline"), None, None])
+        bind = AsyncMock(side_effect=[OSError(99, "no address"), (None, None)])
+        with (
+            patch.object(t, "RETRY_SECONDS", 0),
+            patch.object(t, "selected", checks),
+            patch.object(t, "identity", AsyncMock(return_value="u")),
+            patch.object(
+                asyncio.get_running_loop(), "create_datagram_endpoint", new=bind
+            ),
+            self.assertLogs(t._LOGGER, "WARNING") as logs,
+        ):
+            self.assertTrue(await t.async_setup(hass, {t.DOMAIN: OPTIONS}))
+            await asyncio.wait_for(tasks[0], 5)
+        self.assertEqual(bind.await_count, 2)
+        self.assertIn(t.DOMAIN, hass.data)
+        hass.bus.async_listen_once.assert_called_once()
+        self.assertIn("Missing pipeline", logs.output[0])
+        self.assertIn("no address", logs.output[1])
+        self.assertIn("listening now", logs.output[2])

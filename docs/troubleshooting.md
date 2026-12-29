@@ -9,7 +9,7 @@ Start with `python3 tools/trio.py log`. The log is short, so look soon after the
 | The app says the microphone is muted, or shows no signal | Android's mute flag is always on for this phone and is ignored. Check Poly's own Mute key and that no call is active. |
 | No reaction to the wake word | See `score=` and `hey=` in the log. High scores without `WAKE` are near misses: speak a little closer. If `hey=` is high and `check=` is just under the limit, lower `AGREE` in `Detector.java` a little. Scores near 0 mean it did not hear the phrase. |
 | It wakes by itself | See which rule fired in the `WAKE` line. If it is `hey`, raise `AGREE` in `Detector.java`, or set `WITH_HEY_NABU=0`, run `app/setup.sh` and build again. |
-| It wakes, then gives up with a falling tone | Home Assistant did not answer. Look for `Trio Local disabled` in its log, and check that UDP 15060 and 15062 can pass between the two. |
+| It wakes, then gives up with a falling tone | Home Assistant did not answer. Look for `Trio Local not listening yet` in its log, and check that UDP 15060 and 15062 can pass between the two. |
 | It hears you but the answer is an error | Try the same words in Home Assistant's Assist window. Settings, Voice assistants, Debug shows each step. |
 | Answers are slow | The Debug page shows the time per step. Language models with long answers are the usual reason. Ask for short replies. |
 | It cuts you off, or waits too long | Compare `levels=` with what you said. The limits are in `speech.py` **and** `VoiceCall.finished`, and must match. |

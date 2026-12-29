@@ -73,7 +73,7 @@ Reply length matters: long answers are read out in full. If the agent has an ins
      # pipeline: Trio Local # only if you used another name
    ```
 3. Run Home Assistant's configuration check. **Ask**, then restart Home Assistant.
-4. Check the log for `Trio Local disabled`. The message after it says what is wrong. No message means it is listening on UDP 15060 (calls) and 15062 (audio).
+4. Check the log for `Trio Local not listening yet`. The message after it says what is wrong. It tries again every 15 seconds, and logs `Trio Local is listening now` once that works. No message means it is listening on UDP 15060 (calls) and 15062 (audio).
 
 If Home Assistant runs in Docker, it needs host networking.
 

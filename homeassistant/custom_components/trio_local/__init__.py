@@ -52,6 +52,7 @@ CONFIG_SCHEMA = probatio.Schema(
 # conversation after 5 quiet minutes but never limits its size.
 MAX_HISTORY = 8000
 QUIET_SECONDS = 120
+RETRY_SECONDS = 15
 
 
 def history(hass, conversation_id):
@@ -200,27 +201,50 @@ async def run(hass, options, audio):
     audio.follow = options["answering"] = follow
 
 
-async def async_setup(hass, config):
-    options = dict(config[DOMAIN])
-    sip.configure(options["host"], options["phone"])
-    try:
-        selected(hass, options["pipeline"], options["wake_word"])
-        options["user_id"] = await identity(hass)
-        endpoint = Endpoint(
-            lambda audio: run(hass, options, audio),
-            lambda coro: hass.async_create_background_task(coro, "trio_local_call"),
-        )
-        await asyncio.get_running_loop().create_datagram_endpoint(
-            lambda: endpoint, local_addr=sip.SIGNAL
-        )
-    except (OSError, ValueError) as err:
-        _LOGGER.error("Trio Local disabled: %s", err)
-        return False
+async def start(hass, options):
+    """Check the settings, then listen for the phone."""
+    selected(hass, options["pipeline"], options["wake_word"])
+    options["user_id"] = await identity(hass)
+    endpoint = Endpoint(
+        lambda audio: run(hass, options, audio),
+        lambda coro: hass.async_create_background_task(coro, "trio_local_call"),
+    )
+    await asyncio.get_running_loop().create_datagram_endpoint(
+        lambda: endpoint, local_addr=sip.SIGNAL
+    )
 
     async def stop(event):
         await endpoint.close()
 
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
-    _LOGGER.info("Trio Local bound to %s:%s UDP", *sip.SIGNAL)
     hass.data[DOMAIN] = endpoint
+    _LOGGER.info("Trio Local bound to %s:%s UDP", *sip.SIGNAL)
+
+
+async def keep_trying(hass, options):
+    """One bad moment at startup must not leave the phone dead until a restart."""
+    told = None
+    while True:
+        try:
+            await start(hass, options)
+        except (OSError, ValueError) as err:
+            reason = f"{type(err).__name__}: {err}"
+            if reason != told:
+                _LOGGER.error(
+                    "Trio Local not listening yet, trying every %s s. %s",
+                    RETRY_SECONDS,
+                    reason,
+                )
+                told = reason
+            await asyncio.sleep(RETRY_SECONDS)
+        else:
+            if told:
+                _LOGGER.warning("Trio Local is listening now")
+            return
+
+
+async def async_setup(hass, config):
+    options = dict(config[DOMAIN])
+    sip.configure(options["host"], options["phone"])
+    hass.async_create_background_task(keep_trying(hass, options), "trio_local_start")
     return True
