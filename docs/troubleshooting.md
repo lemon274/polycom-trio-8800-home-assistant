@@ -1,0 +1,21 @@
+# Troubleshooting
+
+Start with `python3 tools/trio.py log`. The log is short, so look soon after the problem.
+
+| What happens | Likely cause and fix |
+|---|---|
+| The phone never downloads the app | The firewall on the computer, a wrong `BUILD_IP`, or `APP_VERSION` was not raised. `apps.android.appSwitcher.enabled` must be `1`; the custom app setting alone does nothing. |
+| It downloads but the old version stays | `APP_VERSION` was not raised, or the app was signed with another key. For a new key, run `tools/trio.py undo` first. |
+| The app says the microphone is muted, or shows no signal | Android's mute flag is always on for this phone and is ignored. Check Poly's own Mute key and that no call is active. |
+| No reaction to the wake word | See `score=` and `hey=` in the log. High scores without `WAKE` are near misses: speak a little closer or lower `SURE` in `Detector.java` (1275 is 100%). Scores near 0 mean it did not hear the phrase. |
+| It wakes by itself | See which rule fired in the `WAKE` line. If it is `hey`, set `WITH_HEY_NABU=0`, run `app/setup.sh` and build again. |
+| It wakes, then gives up with a falling tone | Home Assistant did not answer. Look for `Trio Local disabled` in its log, and check that UDP 15060 and 15062 can pass between the two. |
+| It hears you but the answer is an error | Try the same words in Home Assistant's Assist window. Settings, Voice assistants, Debug shows each step. |
+| Answers are slow | The Debug page shows the time per step. Language models with long answers are the usual reason. Ask for short replies. |
+| It cuts you off, or waits too long | Compare `levels=` with what you said. The limits are in `speech.py` **and** `VoiceCall.finished`, and must match. |
+| Everything is very quiet | Use the phone's volume keys. It can start at 5 of 100. The app raises it to 15 only if it starts lower. |
+| Music shows as playing but is silent or stops | The Trio's playback quality in Music Assistant must be *Lossless, uncompressed*. Then check the volume. |
+| YouTube Music stops with a login error | The cookie expired. The person pastes a fresh one into Music Assistant's form. |
+| The wrong song plays | See what was heard on the Debug page. Common mishearings can be fixed in `CLEAN` in `make.py`; "brick roll" is there as an example. |
+| The screen is sideways | A landscape app turns the phone's own screen too, because the panel is upright. Keep `screenOrientation="portrait"`. |
+| The screen loops between Poly and the app | `apps.android.primaryApp` was changed. Set it back to its earlier value. |

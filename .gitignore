@@ -1,0 +1,10 @@
+# Private to one home
+/config.env
+/keys/
+/.trio-cert
+# Downloads and build output
+/.tools/
+/app/out/
+/homeassistant/automations/*.json
+__pycache__/
+*.log
