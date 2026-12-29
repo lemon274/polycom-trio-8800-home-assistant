@@ -25,8 +25,18 @@ PICK=KEY+r"""{% set q = key(want) %}{% set ns = namespace(uri='', type='', text=
 {% for k in kinds if not ns.uri and found[k] | default([]) %}{% set i = found[k][0] %}{% set ns.uri = i.uri %}{% set ns.type = k[:-1] %}
 {% set by = (i.artists | default([]) | map(attribute='name') | list)[:1] | join %}{% set ns.text = i.name ~ (' by ' ~ by if by else '') %}{% endfor %}
 {{ {'uri': ns.uri, 'type': ns.type, 'text': ns.text | regex_replace('\\s*[\\(\\[][^\\)\\]]*[\\)\\]]', '')} }}"""
-NUM=r"""{% set w = {'zero':0,'ten':10,'twenty':20,'thirty':30,'forty':40,'fifty':50,'sixty':60,'seventy':70,'eighty':80,'ninety':90,'hundred':100,'a hundred':100,'one hundred':100,'max':100,'full':100,'half':50} %}
-{% set s = (trigger.slots.level | default('')) | lower | trim %}{% set d = s | regex_findall('\\d+') %}{{ [[(d[0] | int) if d else w.get(s | regex_replace(' ?(percent|%)$',''), -1), 100] | min, -1] | max }}"""
+# Works out the new volume from whatever was said after "volume": "50", "up to max", "down by ten", "up a bit". -1 if unclear.
+NUM=r"""{% set w = {'zero':0,'five':5,'ten':10,'fifteen':15,'twenty':20,'thirty':30,'forty':40,'fifty':50,'sixty':60,'seventy':70,'eighty':80,'ninety':90,'hundred':100,'half':50,'halfway':50} %}
+{% set s = (trigger.slots.level | default('')) | lower | regex_replace('[^a-z0-9 ]', ' ') %}{% set words = s.split() %}
+{% set d = s | regex_findall('[0-9]+') %}{% set ns = namespace(n=(d[0] | int) if d else -1) %}
+{% for k in words if ns.n < 0 and k in w %}{% set ns.n = w[k] %}{% endfor %}
+{% set old = (state_attr('PLAYER','volume_level') | float(0.5) * 100) | round | int %}
+{% set down = 'down' in words or 'lower' in words %}{% set up = 'up' in words or 'higher' in words %}
+{% if ns.n >= 0 and 'by' in words %}{{ [[old + (0 - ns.n if down else ns.n), 100] | min, 5] | max }}
+{% elif ns.n >= 0 %}{{ [ns.n, 100] | min }}
+{% elif s | regex_search('max|full|all the way|highest|loudest|top') %}{{ 5 if down else 100 }}
+{% elif s | regex_search('min|lowest|quietest') %}5
+{% elif down %}{{ [old - 10, 5] | max }}{% elif up %}{{ [old + 10, 100] | min }}{% else %}-1{% endif %}""".replace("PLAYER",P)
 now="state_attr('%s','media_title')"%P
 wanted=lambda p:[{"condition":"template","value_template":"{{ want | regex_match('%s$') }}"%p}]
 when=lambda i,seq:{"conditions":[{"condition":"trigger","id":i}],"sequence":seq}
@@ -44,7 +54,8 @@ a={
   trig("previous","(previous|last) (song|track)","go back to the (previous|last) (song|track|one)","go back a song"),
   trig("louder","turn (it|the music|the song|music) up","turn up the (music|volume|song)","[make it] louder"),
   trig("quieter","turn (it|the music|the song|music) down","turn down the (music|volume|song)","[make it] quieter"),
-  trig("level","[(set|turn|change)] [the] [(music|song|speaker)] volume [(to|at)] {level}","turn (it|the music) (up|down) to {level}"),
+  trig("level","[(can|could) you] [please] [(set|turn|change|put)] [the] [(music|song|speaker)] volume [(to|at)] {level}","turn (it|the music) (up|down) to {level}"),
+  trig("max","[(can|could) you] (max|max out|maximise|maximize) [(the|your)] volume","[(can|could) you] turn (it|the music) all the way up","(full|maximum) volume"),
   trig("what","what (song|track|music) is (this|playing|that)","(whats|what's|what is) (playing|this song)","who (sings|is singing|made) this [song]","what is this song"),
  ],
  "conditions":[],
@@ -71,10 +82,8 @@ a={
   when("previous",[act("media_player.media_previous_track"),say("Going back.")]),
   when("louder",vol("+")),when("quieter",vol("-")),
   when("level",[{"variables":{"n":NUM}},{"if":[{"condition":"template","value_template":"{{ n | int(-1) >= 0 }}"}],
-     "then":[act("media_player.volume_set",volume_level="{{ (n | int) / 100 }}"),say("Volume {{ n }}.")],"else":[{"choose":[
-     {"conditions":[{"condition":"template","value_template":"{{ 'up' in trigger.slots.level }}"}],"sequence":vol("+")},
-     {"conditions":[{"condition":"template","value_template":"{{ 'down' in trigger.slots.level }}"}],"sequence":vol("-")}],
-     "default":[say("Sorry, what volume?")]}]}]),
+     "then":[act("media_player.volume_set",volume_level="{{ (n | int) / 100 }}"),say("Volume {{ n }}.")],"else":[say("Sorry, what volume?")]}]),
+  when("max",[act("media_player.volume_set",volume_level=1),say("Full volume.")]),
   when("what",[say("{% if is_state('"+P+"','playing') or is_state('"+P+"','paused') %}This is {{ "+now+" }} by {{ state_attr('"+P+"','media_artist') }}.{% else %}Nothing is playing.{% endif %}")]),
  ]}]}
 # Music Assistant handles these in order, so a stop said while a song is still loading lands after it.

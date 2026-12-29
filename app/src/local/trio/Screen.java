@@ -15,6 +15,13 @@ final class Screen {
     /** Why it is not listening right now. Empty when all is well. */
     static volatile String problem="Starting…";
     static volatile Track track;
+    /** Volume from 0 to 100, and when it last changed (elapsedRealtime). */
+    static volatile int volume;
+    static volatile long volumeAt=-9999;
+    static final int BACK=0,PAUSE=1,NEXT=2,SOFTER=3,LOUDER=4;
+    /** Takes button presses. Null while nothing can act on them. */
+    interface Remote { void press(int button); }
+    static volatile Remote remote;
 
     static final class Track {
         String title="",artist="",album="",image="";
@@ -22,5 +29,11 @@ final class Screen {
         boolean playing;
         int seconds;          // length, 0 if unknown
         long position,at;     // milliseconds into the song, measured at this elapsedRealtime
+        /** Shows a press straight away, before the server answers. */
+        void show(boolean play){
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(playing)position+=now-at;
+            at=now;playing=play;
+        }
     }
 }

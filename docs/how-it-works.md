@@ -25,6 +25,8 @@ Measured with computer-generated voices and recorded dinner-party chatter: "Okay
 
 **End of speech** (`speech.py`, `VoiceCall.finished`). Home Assistant's own detector is deaf for the first 0.76 seconds and can miss short answers. The Trio's microphone is almost silent between words, so plain loudness works better: about 0.7 seconds of quiet ends the request.
 
+**Interrupting** (`Ears.java`). While Home Assistant thinks and talks, a second thread keeps listening for the wake word. Hearing it ends the call and starts a new one straight away. Home Assistant may need a moment to drop the old call and answers `486 Busy Here` until then, so the app asks again every 0.15 seconds. When nobody interrupts, the same detector simply carries on after the answer, so there is no moment when the phone is deaf.
+
 **Follow-up questions.** If the reply is a question, Home Assistant adds `X-Trio-Continue: 1` when it hangs up and the app listens again, up to 8 turns.
 
 **Memory** (`__init__.py`). A new wake word starts a fresh conversation after 2 quiet minutes, or once the conversation passes 8,000 characters. It never forgets between a question and its answer. Change `QUIET_SECONDS` and `MAX_HISTORY` to taste.
@@ -32,6 +34,8 @@ Measured with computer-generated voices and recorded dinner-party chatter: "Okay
 **The screen** (`Face.java`, state in `Screen.java`). A clock when idle, dimmed after a minute and very dim from 22:00 to 07:00. A song shows its title, cover and progress, which the phone asks Music Assistant for (TCP 9000, picture from 8097). During a request, Home Assistant sends the words it understood and the answer as SIP `MESSAGE`s inside the call. They are never logged or stored on the phone.
 
 **Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Talking to the phone freezes the song and it carries on afterwards, unless you said stop.
+
+**Volume.** There is one volume: the phone's own. The app turns volume changes from Music Assistant into the phone's volume, and tells Music Assistant (TCP 9000) when the keys or on-screen buttons change it. Volume 0 silences only the music, so spoken answers are still heard. The app remembers the volume, because the phone goes back to 5 of 100 when it restarts.
 
 **Music commands** (`homeassistant/automations/make.py`) are sentence triggers. Two triggers that match the same phrase would both run, so `check.py` tests for that. The spoken reply is released first, because starting a song takes about 4 seconds.
 

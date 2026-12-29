@@ -196,6 +196,8 @@ async def run(hass, options, audio):
             2,
         ):
             raise ValueError("Unexpected audio format")
+        # Counts as a turn even when someone talks over the answer.
+        options["last_turn"] = time.monotonic()
         await audio.play(wav.readframes(16000 * 32))
     options["last_turn"] = time.monotonic()
     audio.follow = options["answering"] = follow

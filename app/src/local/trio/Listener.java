@@ -10,8 +10,8 @@ import java.io.IOException;
 import java.net.NetworkInterface;
 import java.net.InetAddress;
 
-public final class Listener extends Service implements VoiceCall.Audio {
-    private int peakScore, wakes;
+public final class Listener extends Service implements VoiceCall.Audio, Ears.Source {
+    private int wakes;
     private volatile boolean running;
     private Thread worker;
     private AudioManager manager;
@@ -71,7 +71,7 @@ public final class Listener extends Service implements VoiceCall.Audio {
                 catch(RuntimeException e){trouble("Audio unavailable. Trying again",e);}
                 catch(LinkageError e){trouble("Voice library unavailable",e);running=false;}
                 finally{
-                    end();releasePlayer();
+                    releasePlayer();deaf();forget();end();
                     if(sounds!=null)sounds.stop();
                     if(music!=null){music.close();music=null;}
                     Screen.phase=Screen.IDLE;
@@ -163,78 +163,107 @@ public final class Listener extends Service implements VoiceCall.Audio {
     private int written;
     private void releasePlayer(){
         if(player!=null){
-            // Let the last words finish so they are neither clipped nor heard by the reopened mic.
-            for(int i=0;i<60&&running&&player.getPlaybackHeadPosition()<written;i++)SystemClock.sleep(10);
+            // Let the last words finish, unless someone is talking over them.
+            for(int i=0;i<60&&running&&!interrupted()&&player.getPlaybackHeadPosition()<written;i++)SystemClock.sleep(10);
             written=0;
-            try{player.stop();}catch(IllegalStateException ignored){}
+            try{
+                if(interrupted()){player.pause();player.flush();}
+                else player.stop();
+            }catch(IllegalStateException ignored){}
             player.release();player=null;
         }
     }
-    private static final int LEVEL=15;
+    private Detector detector;
+    private volatile Ears ears;
+    public void listened(){if(ears==null&&recorder!=null){ears=new Ears(this,this);ears.start();}}
+    public boolean interrupted(){Ears e=ears;return e!=null&&e.heard;}
+    /** Takes the mic back. The detector carries on with no gap, unless it has fired and has to start afresh. */
+    private Ears deaf(){
+        Ears e=ears;
+        if(e==null)return null;
+        forget();
+        detector=e.finish();ears=null;
+        if(e.error!=null){log("ears: "+e.error);end();}
+        return e;
+    }
+    private void forget(){if(detector!=null){detector.close();detector=null;}}
+    private void woken(Detector d){
+        music.hold(true);
+        Screen.heard=Screen.reply="";Screen.phase=Screen.LISTENING;
+        // The phone cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
+        sounds.play(sounds.wake,false);wakes++;
+        log("WAKE "+wakes+" "+d.reason+" "+d.peak*100/1275+"% check="+(int)(d.checkPeak*100)+"%");
+    }
     private void listen()throws IOException{
         while(running&&NetworkInterface.getByInetAddress(InetAddress.getByName(Config.TRIO))==null){
             Screen.problem="Waiting for the network";SystemClock.sleep(2000);
         }
         sounds=new Sounds(this);
-        music=new Music();music.start();
-        // The phone starts at 5 of 100. The volume keys still work until the next restart.
-        if(manager.getStreamVolume(AudioManager.STREAM_MUSIC)<LEVEL)manager.setStreamVolume(AudioManager.STREAM_MUSIC,LEVEL,0);
-        log("volume "+manager.getStreamVolume(AudioManager.STREAM_MUSIC)+" of "+manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        music=new Music(this);music.start();
         short[] frame=new short[320];
         int frames=0;
         Detector probe=new Detector(this);
         log("wake check takes "+probe.time()+" ms");
         probe.close();
         while(running){
-            Detector detector=new Detector(this);
-            boolean woke=false;
             try{
-                open();peakScore=0;Screen.problem="";
+                if(recorder==null)open();
+                if(detector==null)detector=new Detector(this);
+                Screen.problem="";
                 while(running){
                     read(frame);
-                    boolean busy=music.active();
                     boolean wake=detector.accept(frame,0)||detector.accept(frame,160);
-                    peakScore=detector.peak*100/1275;
                     measure(frame);
-                    if(++frames>=100){log(shape()+" score="+peakScore+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"%"+(busy?" with music":""));frames=0;}
-                    if(wake){
-                        music.hold(true);
-                        Screen.heard=Screen.reply="";Screen.phase=Screen.LISTENING;
-                        // The phone cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
-                        sounds.play(sounds.wake,false);wakes++;log("WAKE "+wakes+" "+detector.reason+" "+peakScore+"% check="+(int)(detector.checkPeak*100)+"%");woke=true;break;}
+                    if(++frames>=100){log(shape()+" score="+detector.peak*100/1275+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"%"+(music.active()?" with music":""));frames=0;}
+                    if(wake)break;
                 }
             }catch(IOException e){
                 if(!running)return;
                 trouble(e.getMessage()+". Trying again",e);
-                end();SystemClock.sleep(3000);
+                forget();end();SystemClock.sleep(3000);
                 continue;
-            }finally{if(!woke)end();detector.close();java.util.Arrays.fill(frame,(short)0);}
+            }finally{java.util.Arrays.fill(frame,(short)0);}
             if(!running)return;
-            // The mic stays open while connecting, so words said straight after the wake phrase are kept.
-            try{
-                boolean more=false;
-                for(int turn=1;turn<=8&&running;turn++){
-                    VoiceCall call=new VoiceCall(this);
-                    call.answering=more;
-                    call.run();
-                    more=call.question;
-                    log("voice turn "+turn+" finished, question="+more+" levels="+call.levels);
-                    releasePlayer();
-                    if(!running)break;
-                    if(!call.replied){sounds.play(sounds.none,false);break;}
-                    if(!more)break;
-                    Screen.heard="";Screen.phase=Screen.LISTENING;
-                    // The mic is still closed, so the chime cannot be mistaken for an answer.
-                    sounds.play(sounds.wake,false);SystemClock.sleep(260);
-                    open();
-                }
-            }
-            catch(java.net.SocketException e){
-                if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply="I can’t reach Home Assistant.";}
-            }catch(IOException e){
-                if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply=e.getMessage()+".";}
-            }finally{end();releasePlayer();if(!running)sounds.stop();music.hold(false);rest();}
-            if(running)SystemClock.sleep(600);
+            woken(detector);
+            forget();
+            respond();
         }
+    }
+    /** The mic stays open throughout, so words said straight after the wake phrase are kept. */
+    private void respond(){
+        boolean clean=false;
+        try{
+            boolean more=false;
+            for(int turn=1;turn<=8&&running;turn++){
+                VoiceCall call=new VoiceCall(this);
+                call.answering=more;
+                call.run();
+                more=call.question;
+                releasePlayer();
+                Ears e=deaf();
+                boolean again=e!=null&&e.heard;
+                log("voice turn "+turn+" finished, question="+more+" interrupted="+again+" levels="+call.levels);
+                if(!running)break;
+                if(again){woken(e.detector);more=false;turn=0;continue;}
+                if(!call.replied){sounds.play(sounds.none,false);break;}
+                if(!more)break;
+                // Close the mic for the chime, so it cannot be mistaken for an answer.
+                forget();end();
+                Screen.heard="";Screen.phase=Screen.LISTENING;
+                sounds.play(sounds.wake,false);SystemClock.sleep(260);
+                open();
+            }
+            clean=true;
+        }catch(java.net.SocketException e){
+            if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply="I can’t reach Home Assistant.";}
+        }catch(IOException e){
+            if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply=e.getMessage()+".";}
+        }finally{
+            releasePlayer();deaf();
+            if(!clean){forget();end();}
+            if(!running)sounds.stop();
+            music.hold(false);rest();
+        }
+        if(!clean&&running)SystemClock.sleep(600);
     }
 }

@@ -25,11 +25,33 @@ public final class MainActivity extends Activity {
         face=new Face(this,ZONE);
         setContentView(face);
         face.setOnTouchListener(new View.OnTouchListener(){public boolean onTouch(View v,MotionEvent e){
+            boolean down=e.getAction()==MotionEvent.ACTION_DOWN,up=e.getAction()==MotionEvent.ACTION_UP;
+            // On a dark screen the first touch only lights it up.
+            if(down)waking=light>=0&&light<.1f;
             lively=SystemClock.elapsedRealtime();
-            if(e.getAction()==MotionEvent.ACTION_UP&&face.phoneAt(e.getX(),e.getY()))phone();
+            if(waking)return true;
+            if(down){
+                int b=face.buttonAt(e.getX(),e.getY());
+                if(b>=0){holding=b;face.press(b);act.run();}
+            }else if(up||e.getAction()==MotionEvent.ACTION_CANCEL){
+                boolean used=holding>=0;
+                holding=-1;face.removeCallbacks(act);face.press(-1);
+                if(used||!up)return true;
+                if(face.phoneAt(e.getX(),e.getY()))phone();
+                else if(Screen.phase==Screen.IDLE&&Screen.until!=0)Screen.until=1; // Seen the answer: back to the song or the clock.
+            }
             return true;
         }});
     }
+    private int holding=-1;
+    private boolean waking;
+    /** One press, or a steady change while a volume button is held. */
+    private final Runnable act=new Runnable(){public void run(){
+        Screen.Remote r=Screen.remote;int b=holding;
+        if(r==null||b<0)return;
+        r.press(b);
+        if(b==Screen.SOFTER||b==Screen.LOUDER)face.postDelayed(this,300);
+    }};
     private void phone(){
         try{
             Intent launch=getPackageManager().getLaunchIntentForPackage("polycom.home.spipgui");

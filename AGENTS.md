@@ -113,12 +113,12 @@ python3 tools/trio.py log
 | Line | Meaning |
 |---|---|
 | `WAKE 1 okay 97% check=99%` | Heard the wake word, and which rule matched |
-| `voice turn 1 finished … levels=0014787…` | One request. `levels` is loudness per tenth of a second, 0 to 9 |
+| `voice turn 1 finished … interrupted=false levels=0014787…` | One request, and whether the wake word cut it short. `levels` is loudness per tenth of a second, 0 to 9 |
 | `peak=… score=82% hey=95% check=60%` | Written every 2 seconds. The best scores since the last wake show near misses |
 
 The log never contains audio or words. What was understood is in Home Assistant: Settings, Voice assistants, Trio Local, Debug.
 
-The phone starts quiet. Use its volume keys. They control the voice, the sounds and the music together.
+The phone starts quiet. Use its volume keys, or with music set up, say "set volume to 60%". The voice, the sounds and the music share one volume.
 
 ## 8. Music (optional)
 

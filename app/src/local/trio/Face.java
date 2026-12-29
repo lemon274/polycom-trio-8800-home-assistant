@@ -31,8 +31,9 @@ final class Face extends View {
     /** Changes whenever a redraw is needed. */
     String key(){
         if(Screen.phase!=Screen.IDLE)return "moving"+SystemClock.elapsedRealtime();
+        String touch=pressed+"/"+(turned()?Screen.volume:-1);
         Screen.Track t=Screen.track;
-        return talking()+Screen.problem+Screen.heard.length()+"/"+Screen.reply.length()+time.format(new Date())
+        return touch+talking()+Screen.problem+Screen.heard.length()+"/"+Screen.reply.length()+time.format(new Date())
             +(t==null?"":System.identityHashCode(t)+"/"+place(t)/1000+t.playing);
     }
     private static long place(Screen.Track t){
@@ -86,13 +87,26 @@ final class Face extends View {
     }
     private void clock(Canvas c){
         Date now=new Date();float middle=getHeight()*.44f;
+        if(turned())small(c);
         style(THIN,118,WHITE);centre(c,time.format(now),middle);
         style(LIGHT,22,SUB);centre(c,date.format(now),middle+48*u);
     }
-    private void small(Canvas c){style(LIGHT,20,SUB);centre(c,time.format(new Date())+" "+half.format(new Date()).toLowerCase(Locale.ENGLISH),46*u);}
+    private static boolean turned(){return SystemClock.elapsedRealtime()-Screen.volumeAt<2500;}
+    /** The top line: the time, or the volume just after it changes. */
+    private void small(Canvas c){
+        if(turned()){
+            style(LIGHT,20,WHITE);centre(c,"Volume "+Screen.volume,40*u);
+            float left=110*u,right=getWidth()-110*u,y=54*u;
+            pen.setStyle(Paint.Style.STROKE);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(4*u);
+            pen.setColor(0x40ffffff);c.drawLine(left,y,right,y,pen);
+            pen.setColor(MINT);c.drawLine(left,y,left+(right-left)*Screen.volume/100f,y,pen);
+            return;
+        }
+        style(LIGHT,20,SUB);centre(c,time.format(new Date())+" "+half.format(new Date()).toLowerCase(Locale.ENGLISH),46*u);
+    }
     private void song(Canvas c,Screen.Track t){
         small(c);
-        float side=272*u,x=(getWidth()-side)/2,y=76*u;
+        float side=230*u,x=(getWidth()-side)/2,y=68*u;
         box.set(x,y,x+side,y+side);
         if(shade!=null){
             Matrix m=new Matrix();float k=side/Math.min(art.getWidth(),art.getHeight());
@@ -104,10 +118,10 @@ final class Face extends View {
             pen.setShader(null);pen.setStyle(Paint.Style.FILL);pen.setColor(0xff16303b);c.drawRoundRect(box,14*u,14*u,pen);
             note(c,getWidth()/2f,y+side/2);
         }
-        y+=side+18*u;
-        y+=block(c,t.title,y,72*u,27,17,Typeface.DEFAULT,WHITE)+26*u;
+        y+=side+14*u;
+        y+=block(c,t.title,y,62*u,25,17,Typeface.DEFAULT,WHITE)+23*u;
         style(LIGHT,19,SUB);line(c,t.artist,y);
-        y=Math.max(y+30*u,getHeight()-118*u);
+        y=getHeight()-172*u;
         float left=36*u,right=getWidth()-36*u;
         long at=place(t);
         pen.setStyle(Paint.Style.STROKE);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(4*u);
@@ -119,6 +133,36 @@ final class Face extends View {
         c.drawText(minutes(at/1000),left,y+22*u,pen);
         if(t.seconds>0){String all=minutes(t.seconds);c.drawText(all,right-pen.measureText(all),y+22*u,pen);}
         if(!t.playing){style(Typeface.DEFAULT,13,MINT);centre(c,"Paused",y+22*u);}
+        for(int i=0;i<ROW.length;i++)button(c,ROW[i],middle(i),getHeight()-ROW_UP*u,t.playing);
+    }
+    // Left to right, with the volume on the outside.
+    private static final int[] ROW={Screen.SOFTER,Screen.BACK,Screen.PAUSE,Screen.NEXT,Screen.LOUDER};
+    private static final float ROW_UP=102;
+    private float middle(int i){return getWidth()/2f+(i-2)*66*u;}
+    private int pressed=-1;
+    void press(int button){pressed=button;invalidate();}
+    /** The button under a finger, or -1. */
+    int buttonAt(float x,float y){
+        if(talking()||Screen.track==null||Screen.remote==null||Math.abs(y-(getHeight()-ROW_UP*u))>42*u)return -1;
+        for(int i=0;i<ROW.length;i++)if(Math.abs(x-middle(i))<=33*u)return ROW[i];
+        return -1;
+    }
+    private void button(Canvas c,int what,float x,float y,boolean playing){
+        boolean big=what==Screen.PAUSE,down=what==pressed;
+        pen.setShader(null);pen.setStyle(Paint.Style.FILL);
+        if(big||down){pen.setColor(big?down?WHITE:MINT:0x40ffffff);c.drawCircle(x,y,(big?34:30)*u,pen);}
+        pen.setColor(big?BG:WHITE);
+        if(big&&playing){c.drawRect(x-11*u,y-13*u,x-4*u,y+13*u,pen);c.drawRect(x+4*u,y-13*u,x+11*u,y+13*u,pen);}
+        else if(big)arrow(c,x-9*u,x+15*u,y,15*u);
+        else if(what==Screen.NEXT){arrow(c,x-11*u,x+7*u,y,12*u);c.drawRect(x+8*u,y-12*u,x+12*u,y+12*u,pen);}
+        else if(what==Screen.BACK){arrow(c,x+11*u,x-7*u,y,12*u);c.drawRect(x-12*u,y-12*u,x-8*u,y+12*u,pen);}
+        else{
+            c.drawRect(x-11*u,y-1.6f*u,x+11*u,y+1.6f*u,pen);
+            if(what==Screen.LOUDER)c.drawRect(x-1.6f*u,y-11*u,x+1.6f*u,y+11*u,pen);
+        }
+    }
+    private void arrow(Canvas c,float from,float to,float y,float half){
+        Path p=new Path();p.moveTo(from,y-half);p.lineTo(to,y);p.lineTo(from,y+half);p.close();c.drawPath(p,pen);
     }
     /** The phone's font has no music symbol. */
     private void note(Canvas c,float x,float y){

@@ -6,8 +6,10 @@ Turns a Polycom Trio 8800 conference phone, now sold under the name Poly, into a
 - The wake word runs **on the phone**. Nothing is sent anywhere until it hears it.
 - Speech recognition, the assistant and the voice are whatever your Home Assistant uses, local or not.
 - When the assistant asks you something, just answer. No second wake word.
+- Say the wake word again at any time, even over an answer. It stops talking and takes the new request.
 - The screen shows a clock, the song with its cover, or what it heard and answered.
-- Music plays through Music Assistant. Say "play…", "skip", "volume 50", "what song is this". Talking to it pauses the song.
+- Music plays through Music Assistant. Say "play…", "skip", "set volume to 35%", "what song is this". Talking to it pauses the song.
+- On-screen buttons for back, pause, skip and volume.
 
 ![The screen: a clock, a song, a request and its answer](docs/screen.png)
 

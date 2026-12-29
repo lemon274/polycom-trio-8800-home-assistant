@@ -14,7 +14,10 @@ final class VoiceCall {
         boolean enabled();
         void begin() throws IOException;
         void read(short[] samples) throws IOException;
-        void end();
+        /** The command is over. From here the mic is only used to hear the wake phrase again. */
+        void listened();
+        /** The wake phrase was said again: drop this call. */
+        boolean interrupted();
         void thinking();
         /** The words Home Assistant understood, and its answer. Only for the screen. */
         void heard(String words);
@@ -117,6 +120,8 @@ final class VoiceCall {
                 request("ACK","");
                 return;
             }
+            // Still putting down the call that was just interrupted. Ask again shortly.
+            if(s.startsWith("SIP/2.0 486 ")){retry=now+150;continue;}
             if(s.matches("(?s)SIP/2.0 [3-6].*"))throw new IOException("Home Assistant declined");
             SystemClock.sleep(10);
         }
@@ -156,12 +161,13 @@ final class VoiceCall {
             long start=SystemClock.elapsedRealtime(),last=start;
             while(audio.enabled()&&SystemClock.elapsedRealtime()-start<60000){
                 if(hangup()){remoteEnd=true;return;}
+                if(audio.interrupted())return;
                 in.clear();
                 int n=rtp.read(in);
                 if(n>12&&in.get(0)==(byte)128&&(in.get(1)&127)==121){
                     int samples=Native.decode(codec,in.array(),12,n-12,reply);
                     if(samples>0){
-                        if(talking){audio.end();talking=false;}
+                        if(talking){audio.listened();talking=false;}
                         playing=replied=true;last=SystemClock.elapsedRealtime();
                         audio.play(reply,samples);
                         continue;
@@ -170,7 +176,7 @@ final class VoiceCall {
                 long now=SystemClock.elapsedRealtime();
                 if(playing){if(now-last>3000)return;SystemClock.sleep(4);continue;}
                 if(talking&&(now-start>=10000||done)){
-                    audio.end();talking=false;java.util.Arrays.fill(mic,(short)0);
+                    audio.listened();talking=false;java.util.Arrays.fill(mic,(short)0);
                     if(spoken>=10)audio.thinking();
                 }
                 if(talking){audio.read(mic);measure(mic);done=finished(mic);}else SystemClock.sleep(20);
@@ -187,7 +193,6 @@ final class VoiceCall {
                 out.position(0);out.limit(12+size);rtp.write(out);
             }
         } finally {
-            audio.end();
             Native.free(codec);
             if(accepted&&!remoteEnd)try{request("BYE","");}catch(IOException ignored){}
             if(sip!=null)sip.close();

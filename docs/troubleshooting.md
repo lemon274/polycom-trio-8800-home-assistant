@@ -13,7 +13,7 @@ Start with `python3 tools/trio.py log`. The log is short, so look soon after the
 | It hears you but the answer is an error | Try the same words in Home Assistant's Assist window. Settings, Voice assistants, Debug shows each step. |
 | Answers are slow | The Debug page shows the time per step. Language models with long answers are the usual reason. Ask for short replies. |
 | It cuts you off, or waits too long | Compare `levels=` with what you said. The limits are in `speech.py` **and** `VoiceCall.finished`, and must match. |
-| Everything is very quiet | Use the phone's volume keys. It can start at 5 of 100. The app raises it to 15 only if it starts lower. |
+| Everything is very quiet | Use the phone's volume keys. The app remembers the volume. The first time, it only raises it to 15 of 100. |
 | Music shows as playing but is silent or stops | The Trio's playback quality in Music Assistant must be *Lossless, uncompressed*. Then check the volume. |
 | YouTube Music stops with a login error | The cookie expired. The person pastes a fresh one into Music Assistant's form. |
 | The wrong song plays | See what was heard on the Debug page. Common mishearings can be fixed in `CLEAN` in `make.py`; "brick roll" is there as an example. |

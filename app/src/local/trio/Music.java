@@ -1,14 +1,18 @@
 package local.trio;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.media.*;
 import android.os.SystemClock;
 import java.io.*;
 import java.net.*;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /** Network player for Music Assistant (SlimProto, plain PCM). Talks only to the Home Assistant host. */
-final class Music {
+final class Music implements Screen.Remote {
     private static final String HOST=Config.HOME_ASSISTANT;
     private static final int PORT=3483,LIMIT=3<<20,PIECE=8192;
     /** One song: what has arrived, and what has been handed to the speaker. */
@@ -20,24 +24,124 @@ final class Music {
     private final Object lock=new Object();
     private volatile boolean on=true;
     private boolean running,go;          // running: not paused. go: server released the stream body.
-    private boolean held;private float gain; // held: silent while someone is talking to the phone.
+    private boolean held;                // held: silent while someone is talking to the phone.
+    private boolean mute;                // Volume 0 in Music Assistant silences music only, never the spoken answers.
+    private final AudioManager manager;private final SharedPreferences saved;
+    private int shared=-1;               // The volume the phone and Music Assistant agree on. -1: not told yet.
+    private long tellAt=Long.MAX_VALUE;
+    private final LinkedBlockingQueue<Integer> presses=new LinkedBlockingQueue<Integer>();
+    private Boolean wish;private long wishUntil; // What pause or play was asked for, until the server has caught up.
     private AudioTrack out;private int outRate,outChannels;private long written,room;
     private Socket link;private OutputStream send;
     private Song playing;
     private static void log(String m){android.util.Log.i("TrioLocal","music: "+m);}
 
+    Music(Context c){
+        manager=(AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
+        saved=c.getSharedPreferences("setup",Context.MODE_PRIVATE);
+        // The phone falls back to 5 of 100 whenever it restarts.
+        int now=level(),last=saved.getInt("volume",-1);
+        if(last>=0&&last!=now)level(last);else if(now<15)level(15);
+        Screen.volume=level();
+        log("volume "+level()+" of 100");
+    }
+    private int most(){return Math.max(1,manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));}
+    /** The phone's own volume, for music and answers alike. The volume keys change it too. */
+    private int level(){return Math.round(manager.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/most());}
+    private void level(int v){manager.setStreamVolume(AudioManager.STREAM_MUSIC,Math.round(Math.max(1,Math.min(100,v))*most()/100f),0);}
+    /** What Music Assistant sends for each volume, the same sum as in its player library. */
+    static int gainOf(int v){
+        if(v<=0)return 0;
+        double db=v>25?37/75.*(v-100):37/25.*v-74,x=Math.pow(10,db/20);
+        return db>=-30?(int)(x*256+.5)*256:(int)(x*65536+.5);
+    }
+    static int levelOf(int gain){
+        int best=1;
+        for(int v=1;v<=100;v++)if(Math.abs(gainOf(v)-gain)<=Math.abs(gainOf(best)-gain))best=v;
+        return best;
+    }
+    /** Music Assistant changed the volume, by voice or from its own screen. */
+    private void louder(int gain){
+        synchronized(lock){
+            mute=gain<=0;volume();
+            // Right after connecting it repeats an old value. The phone knows better.
+            if(mute||shared<0||gainOf(shared)==gain)return;
+            level(levelOf(gain));shared=level();
+        }
+        volumeMoved(shared);log("volume "+shared+" from Music Assistant");
+    }
+    private void volumeMoved(int v){
+        Screen.volume=v;Screen.volumeAt=SystemClock.elapsedRealtime();
+        saved.edit().putInt("volume",v).apply();
+    }
+    /** Keys and buttons change the phone, so tell Music Assistant. */
+    private void share(){
+        int now=level();boolean moved;
+        synchronized(lock){
+            if(shared<0&&SystemClock.elapsedRealtime()<tellAt)return;
+            moved=now!=shared;if(!moved)return;
+            if(shared>=0)mute=false;
+            shared=now;volume();
+        }
+        if(now!=Screen.volume)volumeMoved(now);
+        tell("mixer","volume",now);
+    }
+    public void press(int button){
+        if(button==Screen.SOFTER||button==Screen.LOUDER){
+            int v=level(),to=button==Screen.LOUDER?v/5*5+5:(v+4)/5*5-5;
+            level(Math.max(5,Math.min(100,to)));volumeMoved(level());return;
+        }
+        presses.offer(button);
+    }
+    private void buttons(){
+        while(on)try{
+            Integer b=presses.poll(1,TimeUnit.SECONDS);
+            if(b==null)continue;
+            if(b==Screen.PAUSE){
+                boolean play;
+                synchronized(lock){
+                    play=!playingNow();wish=play;wishUntil=SystemClock.elapsedRealtime()+4000;
+                    // Quiet at once. The server confirms a moment later.
+                    if(!play){running=false;if(out!=null)try{out.pause();}catch(IllegalStateException ignored){}}
+                }
+                Screen.Track t=Screen.track;if(t!=null)t.show(play);
+                if(play)tell("play");else tell("pause",1);
+            }else tell("button",b==Screen.NEXT?"jump_fwd":"jump_rew");
+            log("button "+b);
+        }catch(InterruptedException e){return;}
+    }
+    /** Playing, or about to. Call with the lock held. */
+    private boolean playingNow(){
+        if(wish!=null&&(wish==running||SystemClock.elapsedRealtime()>=wishUntil))wish=null;
+        return wish!=null?wish:running;
+    }
+    private boolean tell(Object... command){
+        try{ask(command);return true;}
+        catch(IOException e){log("request "+e);}catch(org.json.JSONException e){log("request unreadable");}
+        return false;
+    }
+    private static org.json.JSONObject ask(Object... command)throws IOException,org.json.JSONException{
+        org.json.JSONArray words=new org.json.JSONArray();for(Object o:command)words.put(o);
+        org.json.JSONObject body=new org.json.JSONObject().put("id",1).put("method","slim.request")
+            .put("params",new org.json.JSONArray().put("02:54:52:49:4f:01").put(words));
+        org.json.JSONObject r=new org.json.JSONObject(new String(get("http://"+HOST+":9000/jsonrpc.js",body.toString(),1<<18),"UTF-8")).optJSONObject("result");
+        return r==null?new org.json.JSONObject():r;
+    }
+
     void start(){
+        Screen.remote=this;
+        new Thread(new Runnable(){public void run(){buttons();}},"TrioMusicKeys").start();
         new Thread(new Runnable(){public void run(){control();}},"TrioMusicLink").start();
         new Thread(new Runnable(){public void run(){speaker();}},"TrioMusicOut").start();
         new Thread(new Runnable(){public void run(){details();}},"TrioMusicInfo").start();
     }
-    void close(){on=false;synchronized(lock){drop();shut(link);lock.notifyAll();}}
+    void close(){if(Screen.remote==this)Screen.remote=null;on=false;synchronized(lock){drop();shut(link);lock.notifyAll();}}
     /** Freezes the music while someone is talking to the phone. It carries on afterwards unless told to stop. */
     void hold(boolean yes){synchronized(lock){held=yes;if(yes&&out!=null)try{out.pause();}catch(IllegalStateException ignored){}lock.notifyAll();}}
     boolean active(){synchronized(lock){return running&&playing!=null;}}
 
     private static void shut(Socket s){if(s!=null)try{s.close();}catch(IOException ignored){}}
-    private void volume(){if(out!=null){float v=Math.min(1,gain);out.setStereoVolume(v,v);}}
+    private void volume(){if(out!=null){float v=mute?0:1;out.setStereoVolume(v,v);}}
     /** Forgets everything queued. Call with the lock held. */
     private void drop(){
         for(Song s:songs)shut(s.socket);
@@ -74,17 +178,18 @@ final class Music {
         Song last=null;long next=0;
         while(on){
             Song s;boolean play;
-            synchronized(lock){s=playing!=null?playing:songs.peek();play=running;}
+            share();
+            synchronized(lock){s=playing!=null?playing:songs.peek();play=playingNow();}
             Screen.Track t=Screen.track;
             long now=SystemClock.elapsedRealtime();
             if(s==null){Screen.track=null;last=null;}
-            else if(s!=last||now>=next||t!=null&&t.playing!=play){
+            else if(s!=last||now>=next||t!=null&&t.playing!=play&&now>=next-3500){
                 last=s;next=now+4000;
-                try{Screen.Track got=ask(t);if(got!=null){got.playing=play;if(on)Screen.track=got;if(t==null||!got.image.equals(t.image)||!got.title.equals(t.title))next=now+1500;}}
+                try{Screen.Track got=look(t);if(got!=null){synchronized(lock){got.playing=playingNow();}if(on)Screen.track=got;if(t==null||!got.image.equals(t.image)||!got.title.equals(t.title))next=now+1500;}}
                 catch(IOException e){log("details "+e);}
                 catch(org.json.JSONException e){log("details unreadable");}
             }
-            SystemClock.sleep(400);
+            SystemClock.sleep(300);
         }
         Screen.track=null;
     }
@@ -102,9 +207,8 @@ final class Music {
             return all.toByteArray();
         }finally{c.disconnect();}
     }
-    private static Screen.Track ask(Screen.Track old)throws IOException,org.json.JSONException{
-        String body="{\"id\":1,\"method\":\"slim.request\",\"params\":[\"02:54:52:49:4f:01\",[\"status\",\"-\",1,\"tags:aAlKd\"]]}";
-        org.json.JSONObject r=new org.json.JSONObject(new String(get("http://"+HOST+":9000/jsonrpc.js",body,1<<18),"UTF-8")).getJSONObject("result");
+    private static Screen.Track look(Screen.Track old)throws IOException,org.json.JSONException{
+        org.json.JSONObject r=ask("status","-",1,"tags:aAlKd");
         org.json.JSONArray list=r.optJSONArray("playlist_loop");
         if(list==null||list.length()==0)return null;
         org.json.JSONObject item=list.getJSONObject(0);
@@ -140,6 +244,7 @@ final class Music {
                 ByteBuffer hello=ByteBuffer.allocate(36+caps.length);
                 hello.put((byte)12).put((byte)0).put(new byte[]{2,0x54,0x52,0x49,0x4f,1}).put(new byte[16]).putShort((short)0).putLong(0).put((byte)'e').put((byte)'n').put(caps);
                 message("HELO",hello.array());log("connected");wait=2000;
+                synchronized(lock){shared=-1;tellAt=SystemClock.elapsedRealtime()+2500;}
                 DataInputStream in=new DataInputStream(new BufferedInputStream(s.getInputStream()));
                 while(on){
                     int n=in.readUnsignedShort();
@@ -156,7 +261,7 @@ final class Music {
         }
     }
     private void handle(String op,ByteBuffer b){
-        if("audg".equals(op)&&b.remaining()>=18){synchronized(lock){gain=b.getInt(10)/65536f;volume();}return;}
+        if("audg".equals(op)&&b.remaining()>=18){louder(b.getInt(10));return;}
         if("cont".equals(op)){synchronized(lock){go=true;lock.notifyAll();}return;}
         if("codc".equals(op)&&b.remaining()>=5){synchronized(lock){Song s=songs.peekLast();if(s!=null&&!s.begun)format(s,b,0);}return;}
         if(!"strm".equals(op)||b.remaining()<24)return;
