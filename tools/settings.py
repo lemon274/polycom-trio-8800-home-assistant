@@ -2,6 +2,7 @@
 import shlex
 from ipaddress import IPv4Address
 from pathlib import Path
+from zoneinfo import available_timezones
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,6 +29,13 @@ def address(settings, key):
     return str(ip)
 
 
+def zone(settings):
+    name = settings.get("TIME_ZONE", "")
+    if name not in available_timezones():
+        raise SystemExit("TIME_ZONE in config.env must be a name such as Europe/London")
+    return name
+
+
 def java():
     s = load()
     return (
@@ -36,6 +44,7 @@ def java():
         "final class Config {\n"
         f'    static final String TRIO="{address(s, "TRIO_IP")}";\n'
         f'    static final String HOME_ASSISTANT="{address(s, "HA_IP")}";\n'
+        f'    static final String TIME_ZONE="{zone(s)}";\n'
         "}\n"
     )
 

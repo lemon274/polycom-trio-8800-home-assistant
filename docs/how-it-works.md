@@ -29,6 +29,8 @@ Measured with computer-generated voices and recorded dinner-party chatter: "Okay
 
 **Memory** (`__init__.py`). A new wake word starts a fresh conversation after 2 quiet minutes, or once the conversation passes 8,000 characters. It never forgets between a question and its answer. Change `QUIET_SECONDS` and `MAX_HISTORY` to taste.
 
+**The screen** (`Face.java`, state in `Screen.java`). A clock when idle, dimmed after a minute and very dim from 22:00 to 07:00. A song shows its title, cover and progress, which the phone asks Music Assistant for (TCP 9000, picture from 8097). During a request, Home Assistant sends the words it understood and the answer as SIP `MESSAGE`s inside the call. They are never logged or stored on the phone.
+
 **Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Talking to the phone freezes the song and it carries on afterwards, unless you said stop.
 
 **Music commands** (`homeassistant/automations/make.py`) are sentence triggers. Two triggers that match the same phrase would both run, so `check.py` tests for that. The spoken reply is released first, because starting a song takes about 4 seconds.

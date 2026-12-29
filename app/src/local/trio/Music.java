@@ -29,6 +29,7 @@ final class Music {
     void start(){
         new Thread(new Runnable(){public void run(){control();}},"TrioMusicLink").start();
         new Thread(new Runnable(){public void run(){speaker();}},"TrioMusicOut").start();
+        new Thread(new Runnable(){public void run(){details();}},"TrioMusicInfo").start();
     }
     void close(){on=false;synchronized(lock){drop();shut(link);lock.notifyAll();}}
     /** Freezes the music while someone is talking to the phone. It carries on afterwards unless told to stop. */
@@ -68,6 +69,63 @@ final class Music {
             .putInt(ms/1000).putShort((short)0).putInt(ms).putInt(stamp);
         message("STAT",b.array());
     }
+    /** Keeps the title, artist and picture on the screen up to date. Asks the same host the music comes from. */
+    private void details(){
+        Song last=null;long next=0;
+        while(on){
+            Song s;boolean play;
+            synchronized(lock){s=playing!=null?playing:songs.peek();play=running;}
+            Screen.Track t=Screen.track;
+            long now=SystemClock.elapsedRealtime();
+            if(s==null){Screen.track=null;last=null;}
+            else if(s!=last||now>=next||t!=null&&t.playing!=play){
+                last=s;next=now+4000;
+                try{Screen.Track got=ask(t);if(got!=null){got.playing=play;if(on)Screen.track=got;if(t==null||!got.image.equals(t.image)||!got.title.equals(t.title))next=now+1500;}}
+                catch(IOException e){log("details "+e);}
+                catch(org.json.JSONException e){log("details unreadable");}
+            }
+            SystemClock.sleep(400);
+        }
+        Screen.track=null;
+    }
+    private static byte[] get(String url,String body,int limit)throws IOException{
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        try{
+            c.setConnectTimeout(4000);c.setReadTimeout(8000);c.setInstanceFollowRedirects(false);
+            if(body!=null){
+                c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
+                c.getOutputStream().write(body.getBytes("UTF-8"));
+            }
+            if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());
+            InputStream in=c.getInputStream();ByteArrayOutputStream all=new ByteArrayOutputStream();byte[] b=new byte[8192];
+            for(int n;(n=in.read(b))!=-1;){all.write(b,0,n);if(all.size()>limit)throw new IOException("too large");}
+            return all.toByteArray();
+        }finally{c.disconnect();}
+    }
+    private static Screen.Track ask(Screen.Track old)throws IOException,org.json.JSONException{
+        String body="{\"id\":1,\"method\":\"slim.request\",\"params\":[\"02:54:52:49:4f:01\",[\"status\",\"-\",1,\"tags:aAlKd\"]]}";
+        org.json.JSONObject r=new org.json.JSONObject(new String(get("http://"+HOST+":9000/jsonrpc.js",body,1<<18),"UTF-8")).getJSONObject("result");
+        org.json.JSONArray list=r.optJSONArray("playlist_loop");
+        if(list==null||list.length()==0)return null;
+        org.json.JSONObject item=list.getJSONObject(0);
+        Screen.Track t=new Screen.Track();
+        t.title=text(item,"title");t.artist=text(item,"artist");t.album=text(item,"album");t.image=text(item,"artwork_url");
+        if(t.title.startsWith("http"))t.title="Music";
+        t.seconds=(int)item.optDouble("duration",0);
+        t.position=(long)(r.optDouble("time",0)*1000);t.at=SystemClock.elapsedRealtime();
+        if(old!=null&&old.image.equals(t.image))t.art=old.art;
+        else if(t.image.startsWith("http://"+HOST+":")){
+            try{
+                byte[] b=get(t.image,null,4<<20);
+                android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(b,0,b.length,o);
+                o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1100)o.inSampleSize*=2;
+                o.inJustDecodeBounds=false;t.art=android.graphics.BitmapFactory.decodeByteArray(b,0,b.length,o);
+            }catch(IOException e){log("picture "+e);}
+        }
+        return t;
+    }
+    private static String text(org.json.JSONObject o,String key){return o.isNull(key)?"":o.optString(key,"").trim();}
     private long head(){return out==null?0:out.getPlaybackHeadPosition()&0xffffffffL;}
 
     private void control(){

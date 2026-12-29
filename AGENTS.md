@@ -25,7 +25,7 @@ The first two must not change later, because the app is built for them. Ask the 
 Check the software version in the phone's Settings, Status, Platform, Phone. Only UC Software 7.2.6.0019 is tested. On another version, say so before continuing.
 
 ```sh
-cp config.example.env config.env      # then fill in TRIO_IP, HA_IP and BUILD_IP
+cp config.example.env config.env      # then fill in TRIO_IP, HA_IP, BUILD_IP and TIME_ZONE
 ```
 
 ## 2. Reach the phone
@@ -98,13 +98,13 @@ python3 tools/trio.py install
 sudo iptables -D INPUT -s <TRIO_IP> -p tcp --dport 8870 -j ACCEPT
 ```
 
-On the phone, press **Home**. If it asks which app to use, pick **Trio Local** and **Always**. Tap **Start listening**. This is needed once. After that it starts by itself after an app update and should do the same after a restart.
+On the phone, press **Home**. If it asks which app to use, pick **Trio Local** and **Always**. The clock appears and it listens straight away. It starts by itself after an app update and should do the same after a restart. Tell the person that it always listens, and that nobody has confirmed the Mute key stops it.
 
 Installing always brings Poly's own screen to the front for a few seconds. The app then returns by itself.
 
 ## 7. Test the voice
 
-Ask the person to say **"Okay Nabu, what time is it?"** They should hear a chime, a soft pulse while it thinks, and an answer. Then look at what the phone logged:
+Ask the person to say **"Okay Nabu, what time is it?"** They should hear a chime, a soft pulse while it thinks, and an answer, and see the question and answer on the screen. Then look at what the phone logged:
 
 ```sh
 python3 tools/trio.py log

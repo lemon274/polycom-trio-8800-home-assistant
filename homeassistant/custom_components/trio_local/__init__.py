@@ -137,8 +137,12 @@ async def run(hass, options, audio):
     @callback
     def event_received(event):
         nonlocal stream, follow
+        if event.type == assist.PipelineEventType.STT_END and event.data:
+            audio.show("heard", (event.data.get("stt_output") or {}).get("text"))
         if event.type == assist.PipelineEventType.INTENT_END and event.data:
             result = event.data.get("intent_output") or {}
+            speech = (result.get("response") or {}).get("speech") or {}
+            audio.show("reply", (speech.get("plain") or {}).get("speech"))
             follow = result.get("continue_conversation") is True
             # Home Assistant expires idle conversations itself.
             options["conversation_id"] = result.get("conversation_id")

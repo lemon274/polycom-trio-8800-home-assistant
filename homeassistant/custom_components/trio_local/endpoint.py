@@ -30,6 +30,7 @@ class Audio(asyncio.DatagramProtocol):
         self.queue = asyncio.Queue(maxsize=250)
         self.active = False
         self.follow = False
+        self.show = lambda kind, text: None
         self.transport = None
 
     def connection_made(self, transport):
@@ -146,6 +147,7 @@ class Endpoint(asyncio.DatagramProtocol):
             async with asyncio.timeout(MAX_SECONDS):
                 peer = (sip.PHONE, port)
                 audio = Audio(peer, payload)
+                audio.show = self.show
                 (
                     transport,
                     _,
@@ -183,6 +185,15 @@ class Endpoint(asyncio.DatagramProtocol):
             if self.accepted and not self.remote_end:
                 follow = audio is not None and audio.follow
                 self.send(self.invite.bye(self.tag, self.peer[1], follow), self.peer)
+
+    def show(self, kind, text):
+        """Put words on the phone's screen. Losing one does no harm."""
+        if self.task is None or not self.accepted or self.remote_end or not text:
+            return
+        seq = 1 if kind == "heard" else 2
+        self.send(
+            self.invite.words(self.tag, self.peer[1], seq, kind, text), self.peer
+        )
 
     async def close(self):
         if self.task is not None:

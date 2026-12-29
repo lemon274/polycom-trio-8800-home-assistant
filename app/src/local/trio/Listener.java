@@ -11,13 +11,7 @@ import java.net.NetworkInterface;
 import java.net.InetAddress;
 
 public final class Listener extends Service implements VoiceCall.Audio {
-    static final String START="listen", STOP="stop", CHECK="check";
-    static volatile String status="Microphone off";
-    static volatile boolean active;
-    static volatile int level, peakScore, wakes;
-    static volatile String input="";
-    static volatile boolean gettingSignal;
-    private int silence;
+    private int peakScore, wakes;
     private volatile boolean running;
     private Thread worker;
     private AudioManager manager;
@@ -28,7 +22,6 @@ public final class Listener extends Service implements VoiceCall.Audio {
     private final short[] buffer=new short[960];
     private int ratio;
     private PowerManager.WakeLock lock;
-    static boolean wanted(Context c){return c.getSharedPreferences("setup",MODE_PRIVATE).getBoolean("listen",false);}
     /** Signal-shape numbers for one report: rms, offset, clipping, lag-1 correlation and zero crossings. */
     private long sSum,sSq,sLag; private int sN,sClip,sZero,sPeak; private short sPrev;
     private void measure(short[] x){
@@ -60,56 +53,46 @@ public final class Listener extends Service implements VoiceCall.Audio {
             startActivity(new Intent(Listener.this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }},after);
     }
-    private void want(boolean on){getSharedPreferences("setup",MODE_PRIVATE).edit().putBoolean("listen",on).commit();}
     public IBinder onBind(Intent i){return null;}
     public int onStartCommand(Intent intent,int flags,int startId){
-        String action=intent==null?(wanted(this)?START:STOP):intent.getAction();
-        if(STOP.equals(action)){
-            if(intent!=null)want(false);
-            running=false;
-            if(worker==null)stopSelf();
-            return START_NOT_STICKY;
-        }
-        if(worker!=null)return START_NOT_STICKY;
-        final boolean check=CHECK.equals(action);
-        if(!check&&!START.equals(action)){stopSelf();return START_NOT_STICKY;}
-        if(!check)want(true);
-        boolean restarted=intent!=null&&intent.getBooleanExtra("restarted",false);
+        if(worker!=null)return START_STICKY;
         manager=(AudioManager)getSystemService(AUDIO_SERVICE);
-        PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Listener.class).setAction(STOP),0);
-        Notification notice=new Notification.Builder(this).setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(check?"Trio Local • Microphone test":"Trio Local • Okay Nabu")
-            .setContentText("Tap to stop the microphone").setOngoing(true).setContentIntent(stop).build();
-        startForeground(11,notice);
+        PendingIntent show=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),0);
+        startForeground(11,new Notification.Builder(this).setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("Trio Local").setContentText("Listening for Okay Nabu").setOngoing(true).setContentIntent(show).build());
         lock=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"TrioLocal:Voice");
         lock.acquire();
-        peakScore=0;gettingSignal=false;input="";silence=0;
-        active=running=true;
-        status=check?"Checking microphone…":"Starting…";
+        running=true;
         worker=new Thread(new Runnable(){public void run(){
-            String result="Microphone off";
-            try{
-                if(check)result=checkMic();
-                else listen();
-            }catch(IOException e){
-                if(running)result=e instanceof java.net.SocketException?"Check the Ethernet connection":e.getMessage();
-            }catch(RuntimeException e){if(running)result="Audio unavailable on this device";}
-            catch(LinkageError e){result="Native audio library unavailable";}
-            finally{
-                end();releasePlayer();if(music!=null)music.close();
-                final String message=running?result:"Microphone off";
-                running=false;
-                new Handler(Looper.getMainLooper()).post(new Runnable(){public void run(){
-                    if(lock.isHeld())lock.release();
-                    status=message;active=false;worker=null;
-                    stopForeground(true);stopSelf();
-                }});
+            // Always listening: whatever goes wrong, tidy up and try again.
+            while(running){
+                try{listen();}
+                catch(IOException e){trouble(e.getMessage(),e);}
+                catch(RuntimeException e){trouble("Audio unavailable. Trying again",e);}
+                catch(LinkageError e){trouble("Voice library unavailable",e);running=false;}
+                finally{
+                    end();releasePlayer();
+                    if(sounds!=null)sounds.stop();
+                    if(music!=null){music.close();music=null;}
+                    Screen.phase=Screen.IDLE;
+                }
+                if(running)SystemClock.sleep(5000);
             }
+            if(lock.isHeld())lock.release();
         }},"TrioVoice");
         worker.start();
-        if(restarted)reopen();
-        return check?START_NOT_STICKY:START_STICKY;
+        if(intent!=null&&intent.getBooleanExtra("restarted",false))reopen();
+        return START_STICKY;
     }
+    private void trouble(String shown,Throwable why){if(running){Screen.problem=shown;log("trouble: "+why);}}
+    /** Back to the clock or the song. The answer stays up long enough to read. */
+    private void rest(){
+        int words=Screen.reply.length();
+        Screen.until=words==0&&Screen.heard.isEmpty()?0:SystemClock.elapsedRealtime()+Math.min(15000,5000+words*30);
+        Screen.phase=Screen.IDLE;
+    }
+    public void heard(String words){Screen.reply="";Screen.heard=words;}
+    public void reply(String words){Screen.reply=words;}
     public void onDestroy(){running=false;super.onDestroy();}
     public boolean enabled(){return running;}
     private void open() throws IOException {
@@ -124,8 +107,7 @@ public final class Listener extends Service implements VoiceCall.Audio {
                     if(recorder.getState()==AudioRecord.STATE_INITIALIZED){
                         recorder.startRecording();
                         if(recorder.getRecordingState()==AudioRecord.RECORDSTATE_RECORDING){ratio=rate/16000;
-                            input=(source==MediaRecorder.AudioSource.MIC?"Mic":"Speech")+" · "+(rate/1000)+" kHz";
-                            silence=0;log("recording "+input);
+                            log("recording "+(source==MediaRecorder.AudioSource.MIC?"mic":"speech")+" at "+rate);
                             return;}
                     }
                     log("source "+source+" rate "+rate+" not usable");
@@ -150,9 +132,7 @@ public final class Listener extends Service implements VoiceCall.Audio {
             samples[i]=(short)(sum/ratio);
             peak=Math.max(peak,Math.abs((int)samples[i]));
         }
-        level=Math.max(level*9/10,peak);
-        silence=peak>12?0:Math.min(150,silence+1);
-        gettingSignal=silence<150&&level>12;
+        Screen.level=Math.max(Screen.level*9/10,peak);
     }
     public void end(){
         if(recorder!=null){
@@ -160,10 +140,9 @@ public final class Listener extends Service implements VoiceCall.Audio {
             recorder.release();recorder=null;
         }
         java.util.Arrays.fill(buffer,(short)0);
-        level=0;
-        if(running&&"Speak now".equals(status))status="Waiting for a reply…";
+        Screen.level=0;
     }
-    public void begin()throws IOException{if(recorder==null)open();status="Speak now";}
+    public void begin()throws IOException{if(recorder==null)open();Screen.phase=Screen.LISTENING;}
     public void play(short[] pcm,int count)throws IOException{
         if(player==null){
             sounds.stop();
@@ -171,7 +150,7 @@ public final class Listener extends Service implements VoiceCall.Audio {
             if(size<=0)throw new IOException("Speaker unavailable");
             player=new AudioTrack(AudioManager.STREAM_MUSIC,16000,AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,Math.max(size,4096),AudioTrack.MODE_STREAM);
-            player.play();status="Home Assistant is speaking";
+            player.play();Screen.phase=Screen.SPEAKING;
         }
         int offset=0;
         while(running&&offset<count){
@@ -180,7 +159,7 @@ public final class Listener extends Service implements VoiceCall.Audio {
             offset+=n;written+=n;
         }
     }
-    public void thinking(){status="Thinking…";sounds.play(sounds.think,true);}
+    public void thinking(){Screen.phase=Screen.THINKING;sounds.play(sounds.think,true);}
     private int written;
     private void releasePlayer(){
         if(player!=null){
@@ -191,17 +170,10 @@ public final class Listener extends Service implements VoiceCall.Audio {
             player.release();player=null;
         }
     }
-    private String checkMic()throws IOException{
-        open();
-        short[] samples=new short[320];int max=0;
-        for(int i=0;i<100&&running;i++){read(samples);max=Math.max(max,level);}
-        log("mic test level="+max);
-        return max>32?"Microphone signal detected":"No clear microphone signal";
-    }
     private static final int LEVEL=15;
     private void listen()throws IOException{
         while(running&&NetworkInterface.getByInetAddress(InetAddress.getByName(Config.TRIO))==null){
-            status="Waiting for Ethernet";SystemClock.sleep(2000);
+            Screen.problem="Waiting for the network";SystemClock.sleep(2000);
         }
         sounds=new Sounds(this);
         music=new Music();music.start();
@@ -217,7 +189,7 @@ public final class Listener extends Service implements VoiceCall.Audio {
             Detector detector=new Detector(this);
             boolean woke=false;
             try{
-                open();peakScore=0;status="Listening for Okay Nabu";
+                open();peakScore=0;Screen.problem="";
                 while(running){
                     read(frame);
                     boolean busy=music.active();
@@ -227,18 +199,18 @@ public final class Listener extends Service implements VoiceCall.Audio {
                     if(++frames>=100){log(shape()+" score="+peakScore+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"%"+(busy?" with music":""));frames=0;}
                     if(wake){
                         music.hold(true);
+                        Screen.heard=Screen.reply="";Screen.phase=Screen.LISTENING;
                         // The phone cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
                         sounds.play(sounds.wake,false);wakes++;log("WAKE "+wakes+" "+detector.reason+" "+peakScore+"% check="+(int)(detector.checkPeak*100)+"%");woke=true;break;}
                 }
             }catch(IOException e){
                 if(!running)return;
-                status=e.getMessage()+". Retrying";log(status);
+                trouble(e.getMessage()+". Trying again",e);
                 end();SystemClock.sleep(3000);
                 continue;
             }finally{if(!woke)end();detector.close();java.util.Arrays.fill(frame,(short)0);}
             if(!running)return;
             // The mic stays open while connecting, so words said straight after the wake phrase are kept.
-            status="Connecting to Home Assistant…";
             try{
                 boolean more=false;
                 for(int turn=1;turn<=8&&running;turn++){
@@ -251,17 +223,18 @@ public final class Listener extends Service implements VoiceCall.Audio {
                     if(!running)break;
                     if(!call.replied){sounds.play(sounds.none,false);break;}
                     if(!more)break;
+                    Screen.heard="";Screen.phase=Screen.LISTENING;
                     // The mic is still closed, so the chime cannot be mistaken for an answer.
                     sounds.play(sounds.wake,false);SystemClock.sleep(260);
-                    open();status="Speak now";
+                    open();
                 }
             }
             catch(java.net.SocketException e){
-                if(running){log("call: "+e);sounds.play(sounds.none,false);status="Home Assistant connection lost";SystemClock.sleep(1800);}
+                if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply="I can’t reach Home Assistant.";}
             }catch(IOException e){
-                if(running){log("call: "+e);sounds.play(sounds.none,false);status=e.getMessage();SystemClock.sleep(1800);}
-            }finally{end();releasePlayer();if(!running)sounds.stop();music.hold(false);}
-            if(running){status="Returning to standby…";SystemClock.sleep(600);}
+                if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply=e.getMessage()+".";}
+            }finally{end();releasePlayer();if(!running)sounds.stop();music.hold(false);rest();}
+            if(running)SystemClock.sleep(600);
         }
     }
 }

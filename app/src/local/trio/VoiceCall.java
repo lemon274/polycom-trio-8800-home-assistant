@@ -16,6 +16,9 @@ final class VoiceCall {
         void read(short[] samples) throws IOException;
         void end();
         void thinking();
+        /** The words Home Assistant understood, and its answer. Only for the screen. */
+        void heard(String words);
+        void reply(String words);
         void play(short[] samples,int n) throws IOException;
     }
     private final String local,host,uri,from,id=UUID.randomUUID().toString();
@@ -94,7 +97,7 @@ final class VoiceCall {
         signal.clear();
         int n=sip.read(signal);
         if(n<=0||n>=signal.capacity())return "";
-        String s=new String(signal.array(),0,n,"US-ASCII");
+        String s=new String(signal.array(),0,n,"UTF-8");
         return id.equals(field(s,"Call-ID"))?s:"";
     }
     private void connect() throws IOException {
@@ -122,11 +125,17 @@ final class VoiceCall {
     private boolean hangup() throws IOException {
         String msg=receive();
         if(msg.startsWith("SIP/2.0 200 ")&&field(msg,"CSeq").equals("1 INVITE"))request("ACK","");
-        if(!msg.startsWith("BYE ")||!from.equals(field(msg,"To"))||!to.equals(field(msg,"From")))return false;
+        boolean words=msg.startsWith("MESSAGE ");
+        if(!words&&!msg.startsWith("BYE ")||!from.equals(field(msg,"To"))||!to.equals(field(msg,"From")))return false;
         StringBuilder answer=new StringBuilder("SIP/2.0 200 OK\r\n");
         for(String name:new String[]{"Via","From","To","Call-ID","CSeq"})
             answer.append(name).append(": ").append(field(msg,name)).append("\r\n");
         send(answer+"Content-Length: 0\r\n\r\n");
+        if(words){
+            String kind=field(msg,"X-Trio-Text"),text=msg.substring(msg.indexOf("\r\n\r\n")+4).trim();
+            if("heard".equals(kind))audio.heard(text);else if("reply".equals(kind))audio.reply(text);
+            return false;
+        }
         question="1".equals(field(msg,"X-Trio-Continue"));
         return true;
     }

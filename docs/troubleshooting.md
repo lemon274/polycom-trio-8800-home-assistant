@@ -18,5 +18,7 @@ Start with `python3 tools/trio.py log`. The log is short, so look soon after the
 | YouTube Music stops with a login error | The cookie expired. The person pastes a fresh one into Music Assistant's form. |
 | The wrong song plays | See what was heard on the Debug page. Common mishearings can be fixed in `CLEAN` in `make.py`; "brick roll" is there as an example. |
 | The screen keeps looping or restarting its menus | `apps.android.primaryApp` is set to `Custom`. It never opens the app. Set it back to its previous value, normally `UCS`. |
+| The clock is wrong | Set `TIME_ZONE` in `config.env`, raise `APP_VERSION`, build and install again. |
+| It works but the words do not appear on the screen | Update the `trio_local` folder in Home Assistant and restart it. The app shows words only if the component sends them. |
+| No title or picture while music plays | The phone asks Music Assistant on TCP 9000 and 8097. Check that nothing blocks them. |
 | The screen is sideways | A landscape app turns the phone's own screen too, because the panel is upright. Keep `screenOrientation="portrait"`. |
-| The screen loops between Poly and the app | `apps.android.primaryApp` was changed. Set it back to its earlier value. |

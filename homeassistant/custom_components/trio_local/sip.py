@@ -70,6 +70,28 @@ class Request:
             lines += [f"Contact: <{URI}>", "Content-Type: application/sdp"]
         return "\r\n".join(lines + [f"Content-Length: {len(body)}", "", body]).encode()
 
+    def words(self, tag, port, seq, kind, text):
+        """Text for the phone's screen: what was heard, or the reply."""
+        # Stay inside one network packet, and never cut a character in half.
+        body = " ".join(text.split()).encode()[:900].decode(errors="ignore").encode()
+        head = "\r\n".join(
+            [
+                f"MESSAGE {REMOTE}:{port} SIP/2.0",
+                f"Via: SIP/2.0/UDP {HOST}:15060;branch=z9hG4bK{secrets.token_hex(10)}",
+                "Max-Forwards: 1",
+                f"From: {self.headers['to']};tag={tag}",
+                f"To: {self.headers['from']}",
+                f"Call-ID: {self.headers['call-id']}",
+                f"CSeq: {seq} MESSAGE",
+                f"X-Trio-Text: {kind}",
+                "Content-Type: text/plain;charset=UTF-8",
+                f"Content-Length: {len(body)}",
+                "",
+                "",
+            ]
+        )
+        return head.encode() + body
+
     def bye(self, tag, port, follow=False):
         branch = secrets.token_hex(10)
         return "\r\n".join(
@@ -80,7 +102,7 @@ class Request:
                 f"From: {self.headers['to']};tag={tag}",
                 f"To: {self.headers['from']}",
                 f"Call-ID: {self.headers['call-id']}",
-                "CSeq: 1 BYE",
+                "CSeq: 9 BYE",
                 # Tells Trio Local the reply was a question, so it can listen again.
                 *(["X-Trio-Continue: 1"] if follow else []),
                 "Content-Length: 0",

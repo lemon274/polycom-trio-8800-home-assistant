@@ -84,7 +84,13 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         for question in (True, False):
 
             async def pipeline(hass, *, event_callback, question=question, **kwargs):
-                output = {"conversation_id": "one", "continue_conversation": question}
+                output = {
+                    "conversation_id": "one",
+                    "continue_conversation": question,
+                    "response": {"speech": {"plain": {"speech": "Which light?"}}},
+                }
+                heard = {"stt_output": {"text": "lights off"}}
+                event_callback(NS(type=kinds.STT_END, data=heard))
                 event_callback(NS(type=kinds.INTENT_END, data={"intent_output": output}))
                 event_callback(
                     NS(type=kinds.TTS_END, data={"tts_output": {"token": "x"}})
@@ -101,6 +107,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 await t.run(self.hass, opts, audio)
             audio.play.assert_awaited_once()
             self.assertIs(audio.follow, question)
+            self.assertEqual(
+                [c.args for c in audio.show.call_args_list],
+                [("heard", "lights off"), ("reply", "Which light?")],
+            )
             # The first turn starts fresh. The next one continues it.
             self.assertEqual(
                 call.call_args.kwargs["conversation_id"], None if question else "one"
@@ -152,6 +162,9 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     async def test_bye_marks_question(self):
         async def ask(audio):
+            audio.show("heard", "it’s  20°\r\nBYE sip:x")
+            audio.show("reply", None)
+            audio.show("reply", "😀" * 500)
             audio.follow = True
 
         for handler, marked in ((ask, True), (AsyncMock(), False)):
@@ -171,6 +184,21 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             sent = server.transport.sendto.call_args.args[0]
             self.assertTrue(sent.startswith(b"BYE "))
             self.assertEqual(b"\r\nX-Trio-Continue: 1\r\n" in sent, marked)
+            texts = [
+                c.args[0].partition(b"\r\n\r\n")
+                for c in server.transport.sendto.call_args_list
+                if c.args[0].startswith(b"MESSAGE ")
+            ]
+            self.assertEqual(len(texts), 2 if marked else 0)
+            if marked:
+                # One line, so words can never look like another message.
+                self.assertEqual(texts[0][2].decode(), "it’s 20° BYE sip:x")
+                self.assertIn(b"\r\nX-Trio-Text: heard\r\n", texts[0][0])
+                self.assertEqual(texts[1][2].decode(), "😀" * 225)
+                self.assertLess(sum(map(len, texts[1])), 1472)
+            sends = server.transport.sendto.call_count
+            server.show("heard", "too late")
+            self.assertEqual(server.transport.sendto.call_count, sends)
 
     def test_fail_closed(self):
         for items in [[], [self.pipeline, self.pipeline]]:

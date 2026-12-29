@@ -6,7 +6,12 @@ Turns a Polycom Trio 8800 conference phone, now sold under the name Poly, into a
 - The wake word runs **on the phone**. Nothing is sent anywhere until it hears it.
 - Speech recognition, the assistant and the voice are whatever your Home Assistant uses, local or not.
 - When the assistant asks you something, just answer. No second wake word.
+- The screen shows a clock, the song with its cover, or what it heard and answered.
 - Music plays through Music Assistant. Say "play…", "skip", "volume 50", "what song is this". Talking to it pauses the song.
+
+![The screen: a clock, a song, a request and its answer](docs/screen.png)
+
+*Pictures from an emulator with a made-up song and answer.*
 
 ## Problems this solves
 
@@ -41,10 +46,11 @@ You need:
 ## Good to know
 
 - This is a hobby project, not a Poly or Home Assistant product. It puts your own app on the phone using settings the phone already has. Those settings can be undone with `tools/trio.py undo`.
-- Audio between the phone and Home Assistant is **not encrypted**. Use it on a home network you trust, and never open its ports to the internet.
+- Audio and the words on the screen travel between the phone and Home Assistant **without encryption**. Use it on a home network you trust, and never open its ports to the internet.
 - Phrases like "hey man" are filtered out, but something that sounds very close to "Nabu" can still wake it now and then. For "Okay Nabu" only, set `WITH_HEY_NABU=0`.
 - This is a tidied copy of a setup that is in use on a real phone. The addresses and names were moved into settings afterwards: the app builds from scratch and the tests pass, but this exact copy has not been through a first install on a fresh phone.
-- Not tested: other Trio models, other firmware, Wi-Fi, music during phone calls, and whether the Mute key stops the wake word.
+- It always listens. There is no off button in the app, and whether the phone's Mute key stops it is **not confirmed**. Unplug the phone if you need to be sure.
+- Not tested: other Trio models, other firmware, Wi-Fi and music during phone calls.
 
 How it works is in [docs/how-it-works.md](docs/how-it-works.md). Problems are in [docs/troubleshooting.md](docs/troubleshooting.md).
 
