@@ -35,7 +35,7 @@ Measured with computer-generated voices and recorded dinner-party chatter: "Okay
 
 **Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Talking to the phone freezes the song and it carries on afterwards, unless you said stop.
 
-**Volume.** There is one volume: the phone's own. The app turns volume changes from Music Assistant into the phone's volume, and tells Music Assistant (TCP 9000) when the keys or on-screen buttons change it. Volume 0 silences only the music, so spoken answers are still heard. The app remembers the volume, because the phone goes back to 5 of 100 when it restarts.
+**Volume.** There is one volume: the phone's own. The app turns volume changes from Music Assistant into the phone's volume, and tells Music Assistant (TCP 9000) when the phone's keys change it. Volume 0 silences only the music, so spoken answers are still heard. The app remembers the volume, because the phone goes back to 5 of 100 when it restarts.
 
 **Music commands** (`homeassistant/automations/make.py`) are sentence triggers. Two triggers that match the same phrase would both run, so `check.py` tests for that. The spoken reply is released first, because starting a song takes about 4 seconds.
 

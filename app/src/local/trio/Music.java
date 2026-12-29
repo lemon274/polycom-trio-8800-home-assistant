@@ -74,7 +74,7 @@ final class Music implements Screen.Remote {
         Screen.volume=v;Screen.volumeAt=SystemClock.elapsedRealtime();
         saved.edit().putInt("volume",v).apply();
     }
-    /** Keys and buttons change the phone, so tell Music Assistant. */
+    /** The phone's own keys change its volume, so tell Music Assistant. */
     private void share(){
         int now=level();boolean moved;
         synchronized(lock){
@@ -84,15 +84,9 @@ final class Music implements Screen.Remote {
             shared=now;volume();
         }
         if(now!=Screen.volume)volumeMoved(now);
-        tell("mixer","volume",now);
+        tell("mixer","volume",now);log("volume "+now+" from the phone");
     }
-    public void press(int button){
-        if(button==Screen.SOFTER||button==Screen.LOUDER){
-            int v=level(),to=button==Screen.LOUDER?v/5*5+5:(v+4)/5*5-5;
-            level(Math.max(5,Math.min(100,to)));volumeMoved(level());return;
-        }
-        presses.offer(button);
-    }
+    public void press(int button){presses.offer(button);}
     private void buttons(){
         while(on)try{
             Integer b=presses.poll(1,TimeUnit.SECONDS);

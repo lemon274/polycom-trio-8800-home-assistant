@@ -18,7 +18,7 @@ final class Screen {
     /** Volume from 0 to 100, and when it last changed (elapsedRealtime). */
     static volatile int volume;
     static volatile long volumeAt=-9999;
-    static final int BACK=0,PAUSE=1,NEXT=2,SOFTER=3,LOUDER=4;
+    static final int BACK=0,PAUSE=1,NEXT=2;
     /** Takes button presses. Null while nothing can act on them. */
     interface Remote { void press(int button); }
     static volatile Remote remote;

@@ -32,10 +32,11 @@ public final class MainActivity extends Activity {
             if(waking)return true;
             if(down){
                 int b=face.buttonAt(e.getX(),e.getY());
-                if(b>=0){holding=b;face.press(b);act.run();}
+                Screen.Remote r=Screen.remote;
+                if(b>=0&&r!=null){pressing=true;face.press(b);r.press(b);}
             }else if(up||e.getAction()==MotionEvent.ACTION_CANCEL){
-                boolean used=holding>=0;
-                holding=-1;face.removeCallbacks(act);face.press(-1);
+                boolean used=pressing;
+                pressing=false;face.press(-1);
                 if(used||!up)return true;
                 if(face.phoneAt(e.getX(),e.getY()))phone();
                 else if(Screen.phase==Screen.IDLE&&Screen.until!=0)Screen.until=1; // Seen the answer: back to the song or the clock.
@@ -43,15 +44,7 @@ public final class MainActivity extends Activity {
             return true;
         }});
     }
-    private int holding=-1;
-    private boolean waking;
-    /** One press, or a steady change while a volume button is held. */
-    private final Runnable act=new Runnable(){public void run(){
-        Screen.Remote r=Screen.remote;int b=holding;
-        if(r==null||b<0)return;
-        r.press(b);
-        if(b==Screen.SOFTER||b==Screen.LOUDER)face.postDelayed(this,300);
-    }};
+    private boolean pressing,waking;
     private void phone(){
         try{
             Intent launch=getPackageManager().getLaunchIntentForPackage("polycom.home.spipgui");

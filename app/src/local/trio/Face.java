@@ -135,16 +135,16 @@ final class Face extends View {
         if(!t.playing){style(Typeface.DEFAULT,13,MINT);centre(c,"Paused",y+22*u);}
         for(int i=0;i<ROW.length;i++)button(c,ROW[i],middle(i),getHeight()-ROW_UP*u,t.playing);
     }
-    // Left to right, with the volume on the outside.
-    private static final int[] ROW={Screen.SOFTER,Screen.BACK,Screen.PAUSE,Screen.NEXT,Screen.LOUDER};
+    // Volume is left to the phone's own keys.
+    private static final int[] ROW={Screen.BACK,Screen.PAUSE,Screen.NEXT};
     private static final float ROW_UP=102;
-    private float middle(int i){return getWidth()/2f+(i-2)*66*u;}
+    private float middle(int i){return getWidth()/2f+(i-1)*84*u;}
     private int pressed=-1;
     void press(int button){pressed=button;invalidate();}
     /** The button under a finger, or -1. */
     int buttonAt(float x,float y){
         if(talking()||Screen.track==null||Screen.remote==null||Math.abs(y-(getHeight()-ROW_UP*u))>42*u)return -1;
-        for(int i=0;i<ROW.length;i++)if(Math.abs(x-middle(i))<=33*u)return ROW[i];
+        for(int i=0;i<ROW.length;i++)if(Math.abs(x-middle(i))<=42*u)return ROW[i];
         return -1;
     }
     private void button(Canvas c,int what,float x,float y,boolean playing){
@@ -155,11 +155,7 @@ final class Face extends View {
         if(big&&playing){c.drawRect(x-11*u,y-13*u,x-4*u,y+13*u,pen);c.drawRect(x+4*u,y-13*u,x+11*u,y+13*u,pen);}
         else if(big)arrow(c,x-9*u,x+15*u,y,15*u);
         else if(what==Screen.NEXT){arrow(c,x-11*u,x+7*u,y,12*u);c.drawRect(x+8*u,y-12*u,x+12*u,y+12*u,pen);}
-        else if(what==Screen.BACK){arrow(c,x+11*u,x-7*u,y,12*u);c.drawRect(x-12*u,y-12*u,x-8*u,y+12*u,pen);}
-        else{
-            c.drawRect(x-11*u,y-1.6f*u,x+11*u,y+1.6f*u,pen);
-            if(what==Screen.LOUDER)c.drawRect(x-1.6f*u,y-11*u,x+1.6f*u,y+11*u,pen);
-        }
+        else{arrow(c,x+11*u,x-7*u,y,12*u);c.drawRect(x-12*u,y-12*u,x-8*u,y+12*u,pen);}
     }
     private void arrow(Canvas c,float from,float to,float y,float half){
         Path p=new Path();p.moveTo(from,y-half);p.lineTo(to,y);p.lineTo(from,y+half);p.close();c.drawPath(p,pen);
