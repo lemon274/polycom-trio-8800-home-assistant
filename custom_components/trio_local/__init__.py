@@ -20,7 +20,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Context, callback
 from homeassistant.helpers.storage import Store
 
-from . import sip
+from . import agent, sip
 from .endpoint import Endpoint
 from .speech import until_done
 
@@ -33,16 +33,24 @@ def address(value):
     return str(IPv4Address(value))
 
 
+def renamed(settings):
+    """Setups from before version 1.0 call the Trio's address "phone"."""
+    if isinstance(settings, dict) and "phone" in settings and "trio" not in settings:
+        settings = dict(settings)
+        settings["trio"] = settings.pop("phone")
+    return settings
+
+
 CONFIG_SCHEMA = probatio.Schema(
     {
-        DOMAIN: probatio.Schema(
+        DOMAIN: probatio.All(renamed, probatio.Schema(
             {
                 probatio.Required("host"): address,
-                probatio.Required("phone"): address,
+                probatio.Required("trio"): address,
                 probatio.Optional("pipeline", default="Trio Local"): str,
                 probatio.Optional("wake_word", default=False): bool,
             }
-        ),
+        )),
     },
     extra=probatio.ALLOW_EXTRA,
 )
@@ -125,8 +133,9 @@ async def run(hass, options, audio):
     check_user(user)
     wake = options["wake_word"]
     pipeline = selected(hass, options["pipeline"], wake)
-    stream = None
-    follow = False
+    stream = message = None
+    heard = follow = False
+    ai = await agent.available(hass, pipeline.conversation_engine)
     answering = options.pop("answering", False)
     # Never forget between a question and its answer.
     if not answering and (
@@ -135,15 +144,22 @@ async def run(hass, options, audio):
     ):
         options["conversation_id"] = None
 
+    thinking = asyncio.Event()
+
     @callback
     def event_received(event):
-        nonlocal stream, follow
+        nonlocal stream, follow, message, heard
+        thinking.set()
+        if message is None and (message := agent.failed(event, ai)):
+            audio.show("reply", message)
         if event.type == assist.PipelineEventType.STT_END and event.data:
+            heard = True
             audio.show("heard", (event.data.get("stt_output") or {}).get("text"))
         if event.type == assist.PipelineEventType.INTENT_END and event.data:
             result = event.data.get("intent_output") or {}
             speech = (result.get("response") or {}).get("speech") or {}
-            audio.show("reply", (speech.get("plain") or {}).get("speech"))
+            if message is None:
+                audio.show("reply", (speech.get("plain") or {}).get("speech"))
             follow = result.get("continue_conversation") is True
             # Home Assistant expires idle conversations itself.
             options["conversation_id"] = result.get("conversation_id")
@@ -161,27 +177,38 @@ async def run(hass, options, audio):
         channel=stt.AudioChannels.CHANNEL_MONO,
     )
     opt = tts.TextToSpeechCommonOption
-    await assist.async_pipeline_from_audio_stream(
-        hass,
-        context=Context(user_id=user.id),
-        event_callback=event_received,
-        stt_metadata=metadata,
-        stt_stream=audio.stream() if wake else until_done(audio.stream(), answering),
-        audio_settings=assist.AudioSettings(is_vad_enabled=wake),
-        pipeline_id=pipeline.id,
-        conversation_id=options.get("conversation_id"),
-        start_stage=assist.PipelineStage.WAKE_WORD
+    output = {
+        opt.PREFERRED_FORMAT: "wav",
+        opt.PREFERRED_SAMPLE_RATE: 16000,
+        opt.PREFERRED_SAMPLE_CHANNELS: 1,
+        opt.PREFERRED_SAMPLE_BYTES: 2,
+    }
+    common = {
+        "context": Context(user_id=user.id),
+        "event_callback": event_received,
+        "stt_metadata": metadata,
+        "stt_stream": audio.stream() if wake else until_done(audio.stream(), answering),
+        "audio_settings": assist.AudioSettings(is_vad_enabled=wake),
+        "conversation_id": options.get("conversation_id"),
+        "start_stage": assist.PipelineStage.WAKE_WORD
         if wake
         else assist.PipelineStage.STT,
-        end_stage=assist.PipelineStage.TTS,
-        tts_audio_output={
-            opt.PREFERRED_FORMAT: "wav",
-            opt.PREFERRED_SAMPLE_RATE: 16000,
-            opt.PREFERRED_SAMPLE_CHANNELS: 1,
-            opt.PREFERRED_SAMPLE_BYTES: 2,
-        },
-    )
+        "end_stage": assist.PipelineStage.TTS,
+        "tts_audio_output": output,
+    }
+    if ai:
+        turn = assist.async_pipeline_from_audio_stream(
+            hass, pipeline_id=pipeline.id, **common
+        )
+    else:
+        turn = agent.without_ai(hass, pipeline, **common)
+    if not await agent.finished(turn, thinking):
+        message = agent.AI_DOWN if heard else agent.STT_DOWN
+        audio.show("reply", message)
     audio.active = False
+    if message:
+        follow = False
+        stream = agent.say(hass, pipeline, message, output)
     if stream is None:
         return
     data = bytearray()
@@ -204,7 +231,7 @@ async def run(hass, options, audio):
 
 
 async def start(hass, options):
-    """Check the settings, then listen for the phone."""
+    """Check the settings, then listen for the Trio."""
     selected(hass, options["pipeline"], options["wake_word"])
     options["user_id"] = await identity(hass)
     endpoint = Endpoint(
@@ -224,7 +251,7 @@ async def start(hass, options):
 
 
 async def keep_trying(hass, options):
-    """One bad moment at startup must not leave the phone dead until a restart."""
+    """One bad moment at startup must not leave the Trio dead until a restart."""
     told = None
     while True:
         try:
@@ -247,6 +274,6 @@ async def keep_trying(hass, options):
 
 async def async_setup(hass, config):
     options = dict(config[DOMAIN])
-    sip.configure(options["host"], options["phone"])
+    sip.configure(options["host"], options["trio"])
     hass.async_create_background_task(keep_trying(hass, options), "trio_local_start")
     return True

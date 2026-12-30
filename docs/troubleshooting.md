@@ -4,21 +4,25 @@ Start with `python3 tools/trio.py log`. The log is short, so look soon after the
 
 | What happens | Likely cause and fix |
 |---|---|
-| The phone never downloads the app | The firewall on the computer, a wrong `BUILD_IP`, or `APP_VERSION` was not raised. `apps.android.appSwitcher.enabled` must be `1`; the custom app setting alone does nothing. |
-| It downloads but the old version stays | `APP_VERSION` was not raised, or the app was signed with another key. For a new key, run `tools/trio.py undo` first. |
-| The app says the microphone is muted, or shows no signal | Android's mute flag is always on for this phone and is ignored. Check Poly's own Mute key and that no call is active. |
+| The Trio never downloads the app | The firewall on the computer, or a wrong `BUILD_IP`. `apps.android.appSwitcher.enabled` must be `1`; the custom app setting alone does nothing. |
+| It downloads but the old version stays | The app was signed with another key, usually because `keys/` was lost. Run `tools/trio.py undo`, then `./update.sh --force`. |
+| The app says the microphone is muted, or shows no signal | Android's mute flag is always on for this Trio and is ignored. Check Poly's own Mute key and that no call is active. |
 | No reaction to the wake word | See `score=` and `hey=` in the log. High scores without `WAKE` are near misses: speak a little closer. If `hey=` is high and `check=` is just under the limit, lower `AGREE` in `Detector.java` a little. Scores near 0 mean it did not hear the phrase. |
 | It wakes by itself | See which rule fired in the `WAKE` line. If it is `hey`, raise `AGREE` in `Detector.java`, or set `WITH_HEY_NABU=0`, run `app/setup.sh` and build again. |
 | It wakes, then gives up with a falling tone | Home Assistant did not answer. Look for `Trio Local not listening yet` in its log, and check that UDP 15060 and 15062 can pass between the two. |
+| It says "The AI is unavailable" | The conversation agent did not answer. Check that its computer or service is on, then try the same words in Home Assistant's Assist window. |
+| It says "Speech recognition is unavailable" | The speech-to-text app, such as Whisper, is stopped or still loading. |
+| It wakes for some people but not others | Send `tools/trio.py log` lines from right after a miss in a new issue. They hold no words or sound. |
+| The Trio shows a company name or refuses `456` after a reset | See [the reset step](setup.md#1-factory-reset). Its old owner must release it. |
 | It hears you but the answer is an error | Try the same words in Home Assistant's Assist window. Settings, Voice assistants, Debug shows each step. |
 | Answers are slow | The Debug page shows the time per step. Language models with long answers are the usual reason. Ask for short replies. |
 | It cuts you off, or waits too long | Compare `levels=` with what you said. The limits are in `speech.py` **and** `VoiceCall.finished`, and must match. |
-| Everything is very quiet | Use the phone's volume keys. The app remembers the volume. The first time, it only raises it to 15 of 100. |
+| Everything is very quiet | Use the Trio's volume keys. The app remembers the volume. The first time, it only raises it to 15 of 100. |
 | Music shows as playing but is silent or stops | The Trio's playback quality in Music Assistant must be *Lossless, uncompressed*. Then check the volume. |
 | YouTube Music stops with a login error | The cookie expired. The person pastes a fresh one into Music Assistant's form. |
 | The wrong song plays | See what was heard on the Debug page. Common mishearings can be fixed in `CLEAN` in `make.py`; "brick roll" is there as an example. |
 | The screen keeps looping or restarting its menus | `apps.android.primaryApp` is set to `Custom`. It never opens the app. Set it back to its previous value, normally `UCS`. |
-| The clock is wrong | Set `TIME_ZONE` in `config.env`, raise `APP_VERSION`, build and install again. |
+| The clock is wrong | Set `TIME_ZONE` in `config.env`, then run `./update.sh`. |
 | It works but the words do not appear on the screen | Update the `trio_local` folder in Home Assistant and restart it. The app shows words only if the component sends them. |
-| No title or picture while music plays | The phone asks Music Assistant on TCP 9000 and 8097. Check that nothing blocks them. |
-| The screen is sideways | A landscape app turns the phone's own screen too, because the panel is upright. Keep `screenOrientation="portrait"`. |
+| No title or picture while music plays | The Trio asks Music Assistant on TCP 9000 and 8097. Check that nothing blocks them. |
+| The screen is sideways | A landscape app turns the Trio's own screen too, because the panel is upright. Keep `screenOrientation="portrait"`. |

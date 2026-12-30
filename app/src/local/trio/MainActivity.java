@@ -38,21 +38,21 @@ public final class MainActivity extends Activity {
                 boolean used=pressing;
                 pressing=false;face.press(-1);
                 if(used||!up)return true;
-                if(face.phoneAt(e.getX(),e.getY()))phone();
+                if(face.settingsAt(e.getX(),e.getY()))settings();
                 else if(Screen.phase==Screen.IDLE&&Screen.until!=0)Screen.until=1; // Seen the answer: back to the song or the clock.
             }
             return true;
         }});
     }
     private boolean pressing,waking;
-    private void phone(){
+    private void settings(){
         try{
             Intent launch=getPackageManager().getLaunchIntentForPackage("polycom.home.spipgui");
             if(launch!=null){Listener.keepOpen(this,false);startActivity(launch);return;}
         }catch(RuntimeException ignored){}
-        Toast.makeText(this,"Phone screen unavailable",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,"Settings unavailable",Toast.LENGTH_SHORT).show();
     }
-    /** Key numbers only, to learn what the phone's own keys send. */
+    /** Key numbers only, to learn what the Trio's own keys send. */
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         android.util.Log.i("TrioLocal","key "+e.getKeyCode()+" action "+e.getAction());
         return super.dispatchKeyEvent(e);

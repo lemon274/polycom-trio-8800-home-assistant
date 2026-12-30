@@ -1,5 +1,7 @@
-"""Reads config.env. Used by the build, the phone tool and the automations."""
+"""Reads config.env. Used by the build, the Trio tool and the automations."""
+import json
 import shlex
+import time
 from ipaddress import IPv4Address
 from pathlib import Path
 from zoneinfo import available_timezones
@@ -36,6 +38,11 @@ def zone(settings):
     return name
 
 
+def version():
+    """The release, such as 1.2.0. Kept where Home Assistant looks for it."""
+    return json.loads((ROOT / "custom_components/trio_local/manifest.json").read_text())["version"]
+
+
 def java():
     s = load()
     return (
@@ -55,6 +62,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "java":
         print(java(), end="")
     elif sys.argv[1] == "version":
-        print(int(load().get("APP_VERSION") or 1))
+        print(version())
+    elif sys.argv[1] == "number":
+        # The Trio only installs a higher number than it has. Minutes since 1970 always are.
+        print(int(time.time() // 60))
     else:
         print(load().get(sys.argv[1], ""))

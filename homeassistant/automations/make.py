@@ -6,12 +6,12 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parents[1]/"tools"))
 from settings import load
 S=load();P=S.get("MUSIC_PLAYER") or "media_player.trio";ENTRY=S.get("MUSIC_ASSISTANT_ENTRY","");LIKED=S.get("LIKED_PLAYLIST") or "Liked Music (YouTube Music)"
-if not re.fullmatch("[0-9A-Z]{26}",ENTRY):raise SystemExit("Set MUSIC_ASSISTANT_ENTRY in config.env first (see AGENTS.md)")
+if not re.fullmatch("[0-9A-Z]{26}",ENTRY):raise SystemExit("Set MUSIC_ASSISTANT_ENTRY in config.env first (see docs/setup.md, step 8)")
 say=lambda t:{"set_conversation_response":t}
 act=lambda a,**d:{"action":a,"target":{"entity_id":P},"data":d}
 def trig(i,*c):return{"trigger":"conversation","id":i,"command":list(c)}
 CLEAN=r"""{% set t = (trigger.slots.what | default('')) | lower | regex_replace('[.,!?]+$', '') | trim %}
-{% set t = t | regex_replace('\\s+(on|through|from) (the |my )?(trio|speaker|phone|youtube music|youtube)$', '') %}
+{% set t = t | regex_replace('\\s+(on|through|from) (the |my )?(trio|speaker|youtube music|youtube)$', '') %}
 {% set t = t | regex_replace('^(me |us )?(some |a bit of |the song |the track |the band |the artist |songs by |music by |something by )*', '') %}
 {% set t = t | regex_replace('\\s+(please|for me)$', '') %}{% set t = t | regex_replace('\\s+', ' ') | trim %}
 {# Whisper hears "rick roll" as "brick roll", which finds a drum and bass track. #}

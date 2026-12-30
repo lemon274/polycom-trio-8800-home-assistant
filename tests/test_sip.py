@@ -7,11 +7,11 @@ import sys
 sys.path.insert(0, str(Path(__file__).parents[1] / "custom_components/trio_local"))
 import sip
 
-HOST, PHONE = "192.0.2.10", "192.0.2.50"
-sip.configure(HOST, PHONE)
+HOST, TRIO = "192.0.2.10", "192.0.2.50"
+sip.configure(HOST, TRIO)
 
 SDP = (
-    f"v=0\r\nc=IN IP4 {PHONE}\r\nm=audio 2222 RTP/AVP 121 0 8\r\n"
+    f"v=0\r\nc=IN IP4 {TRIO}\r\nm=audio 2222 RTP/AVP 121 0 8\r\n"
     "a=rtpmap:121 opus/48000/2\r\na=sendrecv\r\n"
 )
 
@@ -19,7 +19,7 @@ SDP = (
 def message(method="INVITE", tag="", body=SDP):
     return (
         f"{method} {sip.URI} SIP/2.0\r\n"
-        f"Via: SIP/2.0/UDP {PHONE}:5060;branch=z9hG4bK-test\r\n"
+        f"Via: SIP/2.0/UDP {TRIO}:5060;branch=z9hG4bK-test\r\n"
         f"From: <sip:trio8800@{HOST}>;tag=remote\r\n"
         f"To: <{sip.URI}>{tag}\r\nCall-ID: fixture\r\n"
         f"CSeq: 1 {method}\r\nContent-Type: application/sdp\r\n"

@@ -24,10 +24,10 @@ final class Music implements Screen.Remote {
     private final Object lock=new Object();
     private volatile boolean on=true;
     private boolean running,go;          // running: not paused. go: server released the stream body.
-    private boolean held;                // held: silent while someone is talking to the phone.
+    private boolean held;                // held: silent while someone is talking to the Trio.
     private boolean mute;                // Volume 0 in Music Assistant silences music only, never the spoken answers.
     private final AudioManager manager;private final SharedPreferences saved;
-    private int shared=-1;               // The volume the phone and Music Assistant agree on. -1: not told yet.
+    private int shared=-1;               // The volume the Trio and Music Assistant agree on. -1: not told yet.
     private long tellAt=Long.MAX_VALUE;
     private final LinkedBlockingQueue<Integer> presses=new LinkedBlockingQueue<Integer>();
     private Boolean wish;private long wishUntil; // What pause or play was asked for, until the server has caught up.
@@ -39,14 +39,14 @@ final class Music implements Screen.Remote {
     Music(Context c){
         manager=(AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
         saved=c.getSharedPreferences("setup",Context.MODE_PRIVATE);
-        // The phone falls back to 5 of 100 whenever it restarts.
+        // The Trio falls back to 5 of 100 whenever it restarts.
         int now=level(),last=saved.getInt("volume",-1);
         if(last>=0&&last!=now)level(last);else if(now<15)level(15);
         Screen.volume=level();
         log("volume "+level()+" of 100");
     }
     private int most(){return Math.max(1,manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));}
-    /** The phone's own volume, for music and answers alike. The volume keys change it too. */
+    /** The Trio's own volume, for music and answers alike. The volume keys change it too. */
     private int level(){return Math.round(manager.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/most());}
     private void level(int v){manager.setStreamVolume(AudioManager.STREAM_MUSIC,Math.round(Math.max(1,Math.min(100,v))*most()/100f),0);}
     /** What Music Assistant sends for each volume, the same sum as in its player library. */
@@ -64,7 +64,7 @@ final class Music implements Screen.Remote {
     private void louder(int gain){
         synchronized(lock){
             mute=gain<=0;volume();
-            // Right after connecting it repeats an old value. The phone knows better.
+            // Right after connecting it repeats an old value. The Trio knows better.
             if(mute||shared<0||gainOf(shared)==gain)return;
             level(levelOf(gain));shared=level();
         }
@@ -74,7 +74,7 @@ final class Music implements Screen.Remote {
         Screen.volume=v;Screen.volumeAt=SystemClock.elapsedRealtime();
         saved.edit().putInt("volume",v).apply();
     }
-    /** The phone's own keys change its volume, so tell Music Assistant. */
+    /** The Trio's own keys change its volume, so tell Music Assistant. */
     private void share(){
         int now=level();boolean moved;
         synchronized(lock){
@@ -84,7 +84,7 @@ final class Music implements Screen.Remote {
             shared=now;volume();
         }
         if(now!=Screen.volume)volumeMoved(now);
-        tell("mixer","volume",now);log("volume "+now+" from the phone");
+        tell("mixer","volume",now);log("volume "+now+" from the Trio");
     }
     public void press(int button){presses.offer(button);}
     private void buttons(){
@@ -130,7 +130,7 @@ final class Music implements Screen.Remote {
         new Thread(new Runnable(){public void run(){details();}},"TrioMusicInfo").start();
     }
     void close(){if(Screen.remote==this)Screen.remote=null;on=false;synchronized(lock){drop();shut(link);lock.notifyAll();}}
-    /** Freezes the music while someone is talking to the phone. It carries on afterwards unless told to stop. */
+    /** Freezes the music while someone is talking to the Trio. It carries on afterwards unless told to stop. */
     void hold(boolean yes){synchronized(lock){held=yes;if(yes&&out!=null)try{out.pause();}catch(IllegalStateException ignored){}lock.notifyAll();}}
     boolean active(){synchronized(lock){return running&&playing!=null;}}
 

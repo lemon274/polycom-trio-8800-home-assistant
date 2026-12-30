@@ -1,4 +1,4 @@
-"""Phone sounds, synthesised here. usage: make.py <folder>
+"""Trio sounds, synthesised here. usage: make.py <folder>
 Writes 16 kHz mono raw PCM for the app. Add --wav for copies you can listen to."""
 import math,struct,sys,wave
 from pathlib import Path

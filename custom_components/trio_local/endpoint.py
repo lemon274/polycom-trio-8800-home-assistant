@@ -84,11 +84,11 @@ class Endpoint(asyncio.DatagramProtocol):
         self.transport = transport
 
     def send(self, data, peer):
-        if not self.closed and peer[0] == sip.PHONE:
+        if not self.closed and peer[0] == sip.TRIO:
             self.transport.sendto(data, peer)
 
     def datagram_received(self, data, addr):
-        if self.closed or addr[0] != sip.PHONE or not 1024 <= addr[1] <= 65535:
+        if self.closed or addr[0] != sip.TRIO or not 1024 <= addr[1] <= 65535:
             return
         req = parse(data)
         if req is None:
@@ -145,7 +145,7 @@ class Endpoint(asyncio.DatagramProtocol):
         transport = audio = None
         try:
             async with asyncio.timeout(MAX_SECONDS):
-                peer = (sip.PHONE, port)
+                peer = (sip.TRIO, port)
                 audio = Audio(peer, payload)
                 audio.show = self.show
                 (
@@ -187,7 +187,7 @@ class Endpoint(asyncio.DatagramProtocol):
                 self.send(self.invite.bye(self.tag, self.peer[1], follow), self.peer)
 
     def show(self, kind, text):
-        """Put words on the phone's screen. Losing one does no harm."""
+        """Put words on the Trio's screen. Losing one does no harm."""
         if self.task is None or not self.accepted or self.remote_end or not text:
             return
         seq = 1 if kind == "heard" else 2

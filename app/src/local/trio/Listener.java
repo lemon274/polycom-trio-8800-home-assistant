@@ -96,7 +96,7 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
     public void onDestroy(){running=false;super.onDestroy();}
     public boolean enabled(){return running;}
     private void open() throws IOException {
-        // This phone's Android mute flag stays true even when Poly reports mute off. Log it, don't trust it.
+        // This Trio's Android mute flag stays true even when Poly reports mute off. Log it, don't trust it.
         log("open mic, androidMuteFlag="+manager.isMicrophoneMute());
         for(int source:new int[]{MediaRecorder.AudioSource.VOICE_RECOGNITION,MediaRecorder.AudioSource.MIC}){
             for(int rate:new int[]{16000,48000}){
@@ -190,9 +190,9 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
     private void woken(Detector d){
         music.hold(true);
         Screen.heard=Screen.reply="";Screen.phase=Screen.LISTENING;
-        // The phone cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
+        // The Trio cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
         sounds.play(sounds.wake,false);wakes++;
-        log("WAKE "+wakes+" "+d.reason+" "+d.peak*100/1275+"% check="+(int)(d.checkPeak*100)+"%");
+        log("WAKE "+wakes+" "+d.reason+" "+d.peak*100/1275+"% check="+(int)((d.reason.equals("okay")?d.okayPeak:d.checkPeak)*100)+"%");
     }
     private void listen()throws IOException{
         while(running&&NetworkInterface.getByInetAddress(InetAddress.getByName(Config.TRIO))==null){
@@ -214,7 +214,7 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
                     read(frame);
                     boolean wake=detector.accept(frame,0)||detector.accept(frame,160);
                     measure(frame);
-                    if(++frames>=100){log(shape()+" score="+detector.peak*100/1275+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"%"+(music.active()?" with music":""));frames=0;}
+                    if(++frames>=100){log(shape()+" score="+detector.peak*100/1275+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"/"+(int)(detector.okayPeak*100)+"%"+(music.active()?" with music":""));frames=0;}
                     if(wake)break;
                 }
             }catch(IOException e){

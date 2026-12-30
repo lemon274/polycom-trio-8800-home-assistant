@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Talk to a Poly Trio through its own web page. Standard library only.
 
-  trio.py pin              remember the phone's certificate (first time only)
+  trio.py pin              remember the Trio's certificate (first time only)
   trio.py check            sign in, show firmware and app settings
-  trio.py install          serve app/out/TrioLocal.apk to the phone and tell it to install
-  trio.py log [regex]      show the app's lines from the phone's log
+  trio.py install          serve app/out/TrioLocal.apk to the Trio and tell it to install
+  trio.py log [regex]      show the app's lines from the Trio's log
   trio.py undo             remove the app settings again
 
 The administrator password is read from the file named in TRIO_PASSWORD_FILE,
@@ -17,10 +17,10 @@ from pathlib import Path
 from settings import ROOT, address, load
 
 S = load()
-PHONE = address(S, "TRIO_IP")
+TRIO = address(S, "TRIO_IP")
 PIN = ROOT / ".trio-cert"
 XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<PHONE_CONFIG><ALL %s /></PHONE_CONFIG>\n'
-# Slot 2 of the phone's allowed apps. Pick another free number if yours is taken.
+# Slot 2 of the Trio's allowed apps. Pick another free number if yours is taken.
 APP = {
     "apps.android.Custom.friendlyName": "Trio Local",
     "apps.android.Custom.startup.package": "local.trio",
@@ -29,7 +29,7 @@ APP = {
     "apps.android.common.app.2.isAllowed": "1",
     "apps.android.common.app.2.name": "Trio Local",
     "apps.android.common.app.2.package": "local.trio",
-    # Without this one the phone never downloads the app.
+    # Without this one the Trio never downloads the app.
     "apps.android.appSwitcher.enabled": "1",
 }
 UNDO = {
@@ -46,11 +46,11 @@ UNDO = {
 
 
 def connect():
-    # The phone's certificate is self-signed, so it is checked against the pinned one instead.
+    # The Trio's certificate is self-signed, so it is checked against the pinned one instead.
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
-    link = http.client.HTTPSConnection(PHONE, timeout=40, context=context)
+    link = http.client.HTTPSConnection(TRIO, timeout=40, context=context)
     link.connect()
     return link, hashlib.sha256(link.sock.getpeercert(binary_form=True)).hexdigest()
 
@@ -64,7 +64,7 @@ class Trio:
         self.basic = "Basic " + base64.b64encode(("Polycom:" + password).encode()).decode()
         self.cookies, self.token = {}, None
         if b"SUCCESS" not in self.request("POST", "/form-submit/auth.htm")[1]:
-            # The phone locks its web page after a few wrong tries.
+            # The Trio locks its web page after a few wrong tries.
             raise SystemExit("Sign-in failed. Check the password before trying again.")
         page = self.request("GET", "/index.htm")[1].decode("utf8", "replace")
         self.token = re.search(r'name="csrf-token" content="([^"]+)"', page).group(1)
@@ -72,8 +72,8 @@ class Trio:
     def request(self, method, path, body=None, kind=None):
         link, pin = connect()
         if pin != PIN.read_text().strip():
-            raise SystemExit("The phone's certificate changed. If you reset it, delete .trio-cert and pin again.")
-        headers = {"Referer": f"https://{PHONE}/index.htm", "Accept": "*/*"}
+            raise SystemExit("The Trio's certificate changed. If you reset it, delete .trio-cert and pin again.")
+        headers = {"Referer": f"https://{TRIO}/index.htm", "Accept": "*/*"}
         if self.token:
             headers["anti-csrf-token"] = self.token
         else:
@@ -115,7 +115,7 @@ class Trio:
         action = re.search(r'action=["\']([^"\']+)', form)
         field = re.search(r'<input[^>]*type=["\']file["\'][^>]*', form)
         if not action or not field or "configuration/importFile" not in action.group(1):
-            raise SystemExit("The phone's import page looks different on this firmware. Nothing was sent.")
+            raise SystemExit("The Trio's import page looks different on this firmware. Nothing was sent.")
         name = re.search(r'name=["\']([^"\']+)', field.group(0)).group(1)
         self.get(f"/Utilities/configuration/importFile/checkFileSize?fileSize={len(data)}")
         edge = "----trio" + uuid.uuid4().hex
@@ -126,7 +126,7 @@ class Trio:
         path = "/" + action.group(1).lstrip("/").split("?")[0] + "?anti-csrf-token=" + self.token
         status, reply = self.request("POST", path, body, "multipart/form-data; boundary=" + edge)
         if status != 200 or b"UPLOAD_SUCCESSFUL" not in reply:
-            raise SystemExit(f"The phone refused the settings: {status}")
+            raise SystemExit(f"The Trio refused the settings: {status}")
 
 
 def show(lines, pattern):
@@ -139,8 +139,8 @@ def show(lines, pattern):
 def install():
     apk = (ROOT / "app/out/TrioLocal.apk").read_bytes()
     host, port = address(S, "BUILD_IP"), int(S.get("APP_PORT") or 8870)
-    # The phone only downloads again when the address changes, so the version is part of it.
-    path = f"/trio/TrioLocal-v{int(S.get('APP_VERSION') or 1)}.apk"
+    # The Trio only downloads again when the address changes, so the version is part of it.
+    path = f"/trio/TrioLocal-{(ROOT / 'app/out/version').read_text().strip()}.apk"
     done = threading.Event()
 
     class Handler(BaseHTTPRequestHandler):
@@ -155,7 +155,7 @@ def install():
             self.end_headers()
             if self.command == "GET":
                 self.wfile.write(apk)
-                if self.client_address[0] == PHONE:
+                if self.client_address[0] == TRIO:
                     done.set()
 
         do_HEAD = do_GET
@@ -165,20 +165,22 @@ def install():
 
     class Server(ThreadingHTTPServer):
         def verify_request(self, request, client):
-            return client[0] in (PHONE, host)
+            return client[0] in (TRIO, host)
 
     trio = Trio()
     with Server((host, port), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         trio.apply({**APP, "apps.android.Custom.url.1": f"http://{host}:{port}{path}"})
-        print("Settings accepted. Waiting for the phone to download the app…")
+        print("Settings accepted. Waiting for the Trio to download the app…")
         fetched = done.wait(90)
         time.sleep(12 if fetched else 0)
         server.shutdown()
     if not fetched:
         raise SystemExit(
-            f"The phone never downloaded it. Check that this computer's firewall lets {PHONE} reach TCP port {port}, "
-            "that BUILD_IP is right, and that APP_VERSION was raised."
+            f"The Trio never downloaded it. Check that this computer's firewall lets {TRIO} reach TCP port {port}, "
+            "that BUILD_IP is right, and that this is a new build. To open the port for the Trio only:\n"
+            f"  sudo iptables -I INPUT 1 -s {TRIO} -p tcp --dport {port} -j ACCEPT\n"
+            "Run this again, and afterwards close it with the same line, but -D INPUT instead of -I INPUT 1."
         )
     show(trio.log()[-600:], r"local\.trio|TrioLocal *\(")
     print("Downloaded. Lines above should show the app starting, or how the install went.")
@@ -190,7 +192,7 @@ if __name__ == "__main__":
         link, pin = connect()
         link.close()
         if PIN.exists() and PIN.read_text().strip() != pin:
-            raise SystemExit("A different certificate is already pinned. Delete .trio-cert if you reset the phone.")
+            raise SystemExit("A different certificate is already pinned. Delete .trio-cert if you reset the Trio.")
         PIN.write_text(pin + "\n")
         print("Pinned", pin[:16] + "…")
     elif mode == "check":
@@ -204,6 +206,6 @@ if __name__ == "__main__":
         show(Trio().log(), sys.argv[2] if len(sys.argv) > 2 else r"TrioLocal *\(|AndroidRuntime")
     elif mode == "undo":
         Trio().apply(UNDO)
-        print("App settings removed. The phone may restart its screen.")
+        print("App settings removed. The Trio may restart its screen.")
     else:
         raise SystemExit(__doc__)

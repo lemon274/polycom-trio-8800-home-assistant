@@ -4,17 +4,17 @@ import re
 import secrets
 from dataclasses import dataclass
 
-HOST = PHONE = URI = REMOTE = ""
+HOST = TRIO = URI = REMOTE = ""
 SIGNAL = MEDIA = ("", 0)
 
 
-def configure(host, phone):
+def configure(host, trio):
     """Set the only two addresses this module will ever talk to."""
-    global HOST, PHONE, SIGNAL, MEDIA, URI, REMOTE
-    HOST, PHONE = host, phone
+    global HOST, TRIO, SIGNAL, MEDIA, URI, REMOTE
+    HOST, TRIO = host, trio
     SIGNAL, MEDIA = (host, 15060), (host, 15062)
     URI = f"sip:homeassistant@{host}:15060"
-    REMOTE = f"sip:trio8800@{phone}"
+    REMOTE = f"sip:trio8800@{trio}"
 
 
 ALIASES = {
@@ -71,7 +71,7 @@ class Request:
         return "\r\n".join(lines + [f"Content-Length: {len(body)}", "", body]).encode()
 
     def words(self, tag, port, seq, kind, text):
-        """Text for the phone's screen: what was heard, or the reply."""
+        """Text for the Trio's screen: what was heard, or the reply."""
         # Stay inside one network packet, and never cut a character in half.
         body = " ".join(text.split()).encode()[:900].decode(errors="ignore").encode()
         head = "\r\n".join(
@@ -172,7 +172,7 @@ def offer(request):
     lines = [line.strip() for line in request.body.splitlines()]
     media = [line for line in lines if line.startswith("m=")]
     addresses = [line for line in lines if line.startswith("c=")]
-    if len(media) != 1 or not addresses or set(addresses) != {f"c=IN IP4 {PHONE}"}:
+    if len(media) != 1 or not addresses or set(addresses) != {f"c=IN IP4 {TRIO}"}:
         return None
     if any(
         x.startswith(

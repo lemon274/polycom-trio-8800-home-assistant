@@ -135,7 +135,7 @@ final class Face extends View {
         if(!t.playing){style(Typeface.DEFAULT,13,MINT);centre(c,"Paused",y+22*u);}
         for(int i=0;i<ROW.length;i++)button(c,ROW[i],middle(i),getHeight()-ROW_UP*u,t.playing);
     }
-    // Volume is left to the phone's own keys.
+    // Volume is left to the Trio's own keys.
     private static final int[] ROW={Screen.BACK,Screen.PAUSE,Screen.NEXT};
     private static final float ROW_UP=102;
     private float middle(int i){return getWidth()/2f+(i-1)*84*u;}
@@ -160,7 +160,7 @@ final class Face extends View {
     private void arrow(Canvas c,float from,float to,float y,float half){
         Path p=new Path();p.moveTo(from,y-half);p.lineTo(to,y);p.lineTo(from,y+half);p.close();c.drawPath(p,pen);
     }
-    /** The phone's font has no music symbol. */
+    /** The Trio's font has no music symbol. */
     private void note(Canvas c,float x,float y){
         pen.setColor(0xff3d6470);
         for(int side=-1;side<=1;side+=2){box.set(x+(side*26-14)*u,y+22*u,x+(side*26+14)*u,y+44*u);c.drawOval(box,pen);c.drawRect(x+(side*26+8)*u,y-42*u,x+(side*26+14)*u,y+33*u,pen);}
@@ -193,7 +193,7 @@ final class Face extends View {
         String p=Screen.problem;
         if(!p.isEmpty()){style(Typeface.DEFAULT,15,AMBER);line(c,p,y-24*u);}
         else if(Screen.track==null&&!talking()){style(LIGHT,16,SUB);centre(c,"Say \u201cOkay Nabu\u201d",y-32*u);}
-        if(!talking()){style(Typeface.DEFAULT,14,0x99adbfca);centre(c,"Phone",y);}
+        if(!talking()){style(Typeface.DEFAULT,14,0x99adbfca);centre(c,"Settings",y);}
     }
-    boolean phoneAt(float x,float y){return !talking()&&y>getHeight()-54*u&&Math.abs(x-getWidth()/2f)<70*u;}
+    boolean settingsAt(float x,float y){return !talking()&&y>getHeight()-54*u&&Math.abs(x-getWidth()/2f)<70*u;}
 }

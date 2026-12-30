@@ -15,7 +15,7 @@ import java.io.ByteArrayOutputStream;
  */
 final class Detector implements Closeable {
     private static final int SURE=1148,HEY=1237;
-    static float AGREE=.8f, DENY=.3f;
+    static float AGREE=.85f, DENY=.3f;
     private long network, hey, state;
     private final byte[] features = new byte[40];
     private final byte[] input = new byte[120];
@@ -106,7 +106,7 @@ final class Detector implements Closeable {
         agreed=average>=AGREE;
     }
 
-    /** Milliseconds one opinion takes on this phone. Must stay under 20. */
+    /** Milliseconds one opinion takes on this Trio. Must stay under 20. */
     long time() {
         if(check==null) return 0;
         for(int i=0;i<20;i++) check.score();

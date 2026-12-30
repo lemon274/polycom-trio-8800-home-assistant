@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from test_sip import HOST, PHONE, message
+from test_sip import HOST, TRIO, message
 import custom_components.trio_local as t
 from custom_components.trio_local import sip
 from custom_components.trio_local import endpoint as ep
@@ -15,8 +15,8 @@ from custom_components.trio_local import endpoint as ep
 
 class Tests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        sip.configure(HOST, PHONE)
-        self.phone = (PHONE, 5060)
+        sip.configure(HOST, TRIO)
+        self.trio = (TRIO, 5060)
         self.handler = AsyncMock()
         self.server = ep.Endpoint(self.handler, asyncio.create_task)
         self.server.connection_made(Mock())
@@ -43,12 +43,17 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.hass = Mock()
         self.hass.data = {t.DATA_CONFIG: {}}
         self.hass.auth.async_get_user = AsyncMock(return_value=self.user)
+        self.available = self.enterContext(
+            patch.object(t.agent, "available", return_value=True)
+        )
         self.pipelines = self.enterContext(
             patch.object(t.assist, "async_get_pipelines", return_value=[self.pipeline])
         )
 
     async def test_stages(self):
-        opts = t.CONFIG_SCHEMA({"trio_local": {"host": HOST, "phone": PHONE}})["trio_local"]
+        opts = t.CONFIG_SCHEMA({"trio_local": {"host": HOST, "trio": TRIO}})["trio_local"]
+        old = t.CONFIG_SCHEMA({"trio_local": {"host": HOST, "phone": TRIO}})
+        self.assertEqual(old["trio_local"], opts)
         opts["user_id"] = "service"
         with patch.object(
             t.assist, "async_pipeline_from_audio_stream", autospec=True
@@ -175,10 +180,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 "create_datagram_endpoint",
                 new=AsyncMock(return_value=(Mock(), None)),
             ):
-                server.datagram_received(message(), self.phone)
+                server.datagram_received(message(), self.trio)
                 await asyncio.sleep(0)
                 server.datagram_received(
-                    message("ACK", ";tag=" + server.tag, ""), self.phone
+                    message("ACK", ";tag=" + server.tag, ""), self.trio
                 )
                 await server.task
             sent = server.transport.sendto.call_args.args[0]
@@ -230,12 +235,12 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         with patch.object(ep, "parse") as parse:
             self.server.datagram_received(message(), ("192.0.2.51", 5060))
             parse.assert_not_called()
-        audio = ep.Audio((PHONE, 2222), 121)
+        audio = ep.Audio((TRIO, 2222), 121)
         audio.active = True
         pkt = audio.encoder.silence_frame()
-        audio.datagram_received(pkt, (PHONE, 2223))
+        audio.datagram_received(pkt, (TRIO, 2223))
         self.assertTrue(audio.queue.empty())
-        audio.datagram_received(pkt, (PHONE, 2222))
+        audio.datagram_received(pkt, (TRIO, 2222))
         self.assertEqual(len(audio.queue.get_nowait()), 640)
         audio.connection_made(Mock())
         await audio.play(bytes(1280))
@@ -247,16 +252,16 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             loop, "create_datagram_endpoint", new=AsyncMock(return_value=(media, None))
         ) as bind:
-            self.server.datagram_received(message(), self.phone)
+            self.server.datagram_received(message(), self.trio)
             await asyncio.sleep(0)
             self.handler.assert_not_called()
             bind.assert_awaited_once()
             self.assertEqual(
                 bind.await_args.kwargs,
-                {"local_addr": (HOST, 15062), "remote_addr": (PHONE, 2222)},
+                {"local_addr": (HOST, 15062), "remote_addr": (TRIO, 2222)},
             )
             self.server.datagram_received(
-                message("ACK", ";tag=" + self.server.tag, ""), self.phone
+                message("ACK", ";tag=" + self.server.tag, ""), self.trio
             )
             await self.server.task
             self.handler.assert_awaited_once()
@@ -274,7 +279,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 new=AsyncMock(return_value=(Mock(), None)),
             ),
         ):
-            self.server.datagram_received(message(), self.phone)
+            self.server.datagram_received(message(), self.trio)
             await self.server.task
             self.handler.assert_not_called()
             self.assertTrue(
@@ -282,7 +287,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             )
 
 
-OPTIONS = {"host": HOST, "phone": PHONE, "pipeline": "x", "wake_word": False}
+OPTIONS = {"host": HOST, "trio": TRIO, "pipeline": "x", "wake_word": False}
 
 
 class StartTests(unittest.IsolatedAsyncioTestCase):
