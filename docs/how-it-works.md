@@ -19,6 +19,7 @@
 **Wake word** (`Detector.java`). Two microWakeWord models listen together. "Okay Nabu" is strict. "Hey Nabu" is looser: it also recognises "Okay Nabu", but on its own it takes "hey man" for "Hey Nabu". So a third, very small network (`Check.java`, `models/check.bin`) looks at the last second of sound and decides whether it really was "Nabu". It only runs when one of the others is already sure. The Trio wakes when:
 
 - the strict model is at least 60% sure and the check does not object, or
+- the strict model is at least 85% sure and the check is not certain that it is wrong (under 4%), or
 - the loose one is at least 80% sure and the check is at least 75% sure.
 
 These are the limits for *Normal*. *Wakes up* on the Settings page has a stricter and a looser step.

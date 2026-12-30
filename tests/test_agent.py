@@ -157,6 +157,12 @@ class Tests(Home):
         self.assertEqual(len(shown), 1)
         self.assertNotIn(agent.AI_DOWN, shown)
 
+    async def test_agent_missing_odd_request(self):
+        """The built-in agent takes some requests for the name of a device."""
+        await self.brain.async_remove()
+        said = await self.ask("turn on a poem about a cruise")
+        self.assertEqual(said, [agent.AI_DOWN])
+
     async def test_speech(self):
         self.assertEqual(await self.ask(None), [agent.STT_DOWN])
         # Nothing said is not a fault. The Trio plays its soft tone.

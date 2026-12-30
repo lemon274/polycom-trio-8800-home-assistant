@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
  * Two models listen together. "nabu" is strict and trained on Okay Nabu. "hey" is trained on Hey Nabu, but also
  * knows Okay Nabu, and mistakes "hey man" for it, so {@link Check} has to agree that it ended in "Nabu". Wakes when:
  *  - nabu is at least 60% sure and Check does not object, or
+ *  - nabu is at least 85% sure and Check is not certain that it is wrong, or
  *  - hey is at least 80% sure and Check agrees.
  * The Settings page can move these limits.
  */
@@ -18,6 +19,9 @@ final class Detector implements Closeable {
     /** Limits for: wakes less easily, normally, more easily. Of 1275. */
     private static final int[] SURES={1109,765,574},HEYS={1199,1020,829};
     private static final float[] AGREES={.85f,.75f,.65f},DENIES={.5f,.55f,.5f};
+    /** From here on the strict model wins, unless Check gives less than BARELY. Check often refuses real people's first try. */
+    private static final int CERTAIN=1084;
+    private static final float BARELY=.04f;
     private long network, hey, state;
     private final byte[] features = new byte[40];
     private final short[] noisy = new short[160];
@@ -90,7 +94,7 @@ final class Detector implements Closeable {
         if(check==null) return true;
         float score=check.score();
         okayPeak=Math.max(okayPeak,score);
-        return score>=DENIES[Look.WAKES.at];
+        return score>=DENIES[Look.WAKES.at]||Look.WAKES.at>0&&sum>=CERTAIN&&score>=BARELY;
     }
 
     private void hey() {

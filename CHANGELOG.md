@@ -1,5 +1,12 @@
 # Changes
 
+## 0.13.1
+
+**Update both parts:** the app (`./update.sh`) and the Home Assistant part, then restart Home Assistant.
+
+- **"Okay Nabu" works more often on the first try.** The small check that filters out look-alikes such as "okay now" was also refusing real people the main model was almost certain about, so they had to say it twice. It can now only refuse those when it is certain itself. "Okay now" may wake the Trio a little more often. **Wakes up: Less easily** in Settings keeps the old rule.
+- **Fixed:** with the AI off, a request such as "tell me a poem" could get "I am not aware of any device called a poem". It now says that the AI is unavailable.
+
 ## 0.13.0
 
 **Update the app** (`./update.sh`). If you use the music commands, also run `make.py`, send the files again and expose the new script *Stop the music* to Assist (step 8). The Home Assistant part has not changed.

@@ -102,8 +102,9 @@ def failed(event, ai):
             return None
         code = (response.get("data") or {}).get("code")
         if not ai:
-            # The built-in agent understood nothing, so this was one for the AI.
-            return AI_DOWN if code == "no_intent_match" else None
+            # The built-in agent understood nothing, or took "tell me a poem" for
+            # the name of a device. The AI normally gets both.
+            return AI_DOWN if code in ("no_intent_match", "no_valid_targets") else None
         if not data.get("processed_locally") and code == "unknown":
             return AI_DOWN
     return None
