@@ -6,7 +6,7 @@ import android.text.*;
 import android.view.*;
 
 /** The lights page: one button for every light and scene that Assist may use. */
-final class Home extends View {
+final class Home extends Page {
     private static final float TOP=68,TALL=92,GAP=10,SIDE=16,FOOT=56;
     private final TextPaint pen=new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box=new RectF();
@@ -14,10 +14,8 @@ final class Home extends View {
     private boolean dragging;
     private String pressed="",flashed="",drawn="";
     private long flash;
-    Home(Context c){super(c);setVisibility(GONE);}
-    boolean open(){return getVisibility()==VISIBLE;}
-    void show(){scroll=0;pressed="";setVisibility(VISIBLE);invalidate();}
-    void close(){setVisibility(GONE);}
+    Home(Context c){super(c);}
+    void show(){scroll=0;pressed="";appear();}
     /** Redraws when a light changed elsewhere. */
     void refresh(){
         StringBuilder b=new StringBuilder().append(Screen.linked).append(System.identityHashCode(Screen.buttons)).append(flash>android.os.SystemClock.elapsedRealtime());

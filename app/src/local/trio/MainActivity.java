@@ -31,7 +31,10 @@ public final class MainActivity extends Activity {
         options=new Options(this,new Runnable(){public void run(){poly();}});
         android.widget.FrameLayout both=new android.widget.FrameLayout(this);
         both.addView(face);both.addView(home);both.addView(options);
-        setContentView(both);
+        setContentView(both);bare();
+        // Android's volume box, for one, brings the buttons back and leaves them there.
+        getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(new View.OnSystemUiVisibilityChangeListener(){
+            public void onSystemUiVisibilityChange(int now){if((now&View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)==0)bare();}});
         face.setOnTouchListener(new View.OnTouchListener(){public boolean onTouch(View v,MotionEvent e){
             boolean down=e.getAction()==MotionEvent.ACTION_DOWN,up=e.getAction()==MotionEvent.ACTION_UP;
             // On a dark screen the first touch only lights it up.
@@ -42,6 +45,12 @@ public final class MainActivity extends Activity {
                 int b=face.buttonAt(e.getX(),e.getY());
                 Screen.Remote r=Screen.remote;
                 if(b>=0&&r!=null){pressing=true;face.press(b);r.press(b);}
+                else sliding=face.grab(e.getX(),e.getY());
+            }else if(sliding){
+                if(!up&&e.getAction()!=MotionEvent.ACTION_CANCEL){face.slide(e.getX());return true;}
+                sliding=false;
+                int to=face.release();Screen.Remote r=Screen.remote;
+                if(up&&to>=0&&r!=null)r.seek(to);
             }else if(up||e.getAction()==MotionEvent.ACTION_CANCEL){
                 boolean used=pressing;
                 pressing=false;face.press(-1);
@@ -53,7 +62,12 @@ public final class MainActivity extends Activity {
             return true;
         }});
     }
-    private boolean pressing,waking,hushing;
+    private boolean pressing,sliding,waking,hushing;
+    /** No Android buttons. A swipe from the edge of the screen brings them back for a moment. */
+    private void bare(){
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+    @Override public void onWindowFocusChanged(boolean has){super.onWindowFocusChanged(has);if(has)bare();}
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(options.open()||home.open())lively=SystemClock.elapsedRealtime();
         // While it rings, a touch anywhere stops it and does nothing else.
@@ -72,6 +86,13 @@ public final class MainActivity extends Activity {
     /** Key numbers only, to learn what the Trio's own keys send. */
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         android.util.Log.i("TrioLocal","key "+e.getKeyCode()+" action "+e.getAction());
+        int k=e.getKeyCode();
+        if(k==KeyEvent.KEYCODE_VOLUME_UP||k==KeyEvent.KEYCODE_VOLUME_DOWN){
+            // The screen shows the volume itself, so Android's own box stays away.
+            if(e.getAction()==KeyEvent.ACTION_DOWN)((android.media.AudioManager)getSystemService(AUDIO_SERVICE)).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                k==KeyEvent.KEYCODE_VOLUME_UP?android.media.AudioManager.ADJUST_RAISE:android.media.AudioManager.ADJUST_LOWER,0);
+            return true;
+        }
         return super.dispatchKeyEvent(e);
     }
     /** Full light while something happens, softer when it is only a clock, and very low at night. */

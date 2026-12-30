@@ -94,11 +94,27 @@ final class Music implements Screen.Remote {
         if(now!=Screen.volume)volumeMoved(now);
         tell("mixer","volume",now);log("volume "+now+" from the Trio");
     }
-    public void press(int button){presses.offer(button);}
+    public void press(int button){if(button!=Screen.PAUSE)busy=SystemClock.elapsedRealtime()+6000;presses.offer(button);}
+    /** Until when the song may be missing because the next one, or another part of it, is on its way. */
+    private volatile long busy;
+    /** Until when the server may still report the place from before a jump. */
+    private volatile long jumped;
+    /** Jumps within the song. Music Assistant starts it there, also when it was paused. */
+    public void seek(int seconds){
+        long now=SystemClock.elapsedRealtime();
+        busy=now+6000;jumped=now+3000;
+        Screen.Track t=Screen.track;if(t!=null)t.move(seconds);
+        presses.offer(-1-seconds);
+    }
     private void buttons(){
         while(on)try{
             Integer b=presses.poll(1,TimeUnit.SECONDS);
             if(b==null)continue;
+            if(b<0){
+                synchronized(lock){if(!playingNow()){wish=true;wishUntil=SystemClock.elapsedRealtime()+6000;}}
+                Screen.Track t=Screen.track;if(t!=null)t.show(true);
+                tell("time",-1-b);log("jump to "+(-1-b)+" s");continue;
+            }
             if(b==Screen.PAUSE){
                 boolean play;
                 synchronized(lock){
@@ -217,17 +233,21 @@ final class Music implements Screen.Remote {
     }
     /** Keeps the title, artist and picture on the screen up to date. Asks the same host the music comes from. */
     private void details(){
-        Song last=null;long next=0;
+        Song last=null;long next=0,gone=0;
         while(on){
             Song s;boolean play;
             share();
             synchronized(lock){s=playing!=null?playing:songs.peek();play=playingNow();}
             Screen.Track t=Screen.track;
             long now=SystemClock.elapsedRealtime();
-            if(s==null){Screen.track=null;last=null;}
+            if(s!=null)gone=0;else if(gone==0)gone=now;
+            // Between two songs, and during a jump, there is none for a moment. The screen stays.
+            if(s==null){if(now>=busy&&now-gone>=900){Screen.track=null;last=null;}}
             else if(s!=last||now>=next||t!=null&&t.playing!=play&&now>=next-3500){
                 last=s;next=now+4000;
-                try{Screen.Track got=look(t);if(got!=null){synchronized(lock){got.playing=playingNow();}if(on)Screen.track=got;if(t==null||!got.image.equals(t.image)||!got.title.equals(t.title))next=now+1500;}}
+                try{Screen.Track got=look(t);if(got!=null){synchronized(lock){got.playing=playingNow();}
+                    if(t!=null&&t==Screen.track&&got.title.equals(t.title)&&SystemClock.elapsedRealtime()<jumped){got.position=t.position;got.at=t.at;}
+                    if(on)Screen.track=got;if(t==null||!got.image.equals(t.image)||!got.title.equals(t.title))next=now+1500;}}
                 catch(IOException e){log("details "+e);}
                 catch(org.json.JSONException e){log("details unreadable");}
             }

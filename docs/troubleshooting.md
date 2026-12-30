@@ -29,4 +29,7 @@ Start with `python3 tools/trio.py log`. The log is short, so look soon after the
 | The clock is wrong | Set `TIME_ZONE` in `config.env`, then run `./update.sh`. |
 | It works but the words do not appear on the screen | Update the `trio_local` folder in Home Assistant and restart it. The app shows words only if the component sends them. |
 | No title or picture while music plays | The Trio asks Music Assistant on TCP 9000 and 8097. Check that nothing blocks them. |
+| Touching the screen does nothing | Android's one-time box about full screen is waiting for **OK**. |
+| Android's buttons are gone | On purpose. Swipe in from the top or bottom edge to see them for a moment. |
+| "Stop the music" only pauses it | A longer sentence goes to the AI, which needs the script *Stop the music*. See [setup, step 8](setup.md#8-music-optional). |
 | The screen is sideways | A landscape app turns the Trio's own screen too, because the panel is upright. Keep `screenOrientation="portrait"`. |

@@ -7,7 +7,7 @@ import android.view.*;
 import java.io.IOException;
 
 /** The Settings page. First a list of simple choices, then the sounds. Tapping a sound plays it and keeps it. */
-final class Options extends View {
+final class Options extends Page {
     private static final String[] TABS={"All","Wake","Thinking","Gave up","Alarm"};
     private static final float TABS_Y=92,LIST=122,ROW=56,LINES=66,LINE=42;
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -20,13 +20,12 @@ final class Options extends View {
 
     /** Poly's own settings screen opens with the runnable. */
     Options(Context c,Runnable poly){super(c);this.poly=poly;setVisibility(GONE);}
-    boolean open(){return getVisibility()==VISIBLE;}
     void show(){
         try{if(sounds==null)sounds=new Sounds(getContext());}
         catch(IOException e){android.util.Log.i("TrioLocal","options: "+e);return;}
-        tab=0;page=0;pressed=-1;sound=false;setVisibility(VISIBLE);invalidate();
+        tab=0;page=0;pressed=-1;sound=false;appear();
     }
-    void close(){quiet();setVisibility(GONE);}
+    @Override void close(){quiet();super.close();}
     void show(int t){show();sound=true;selectTab(t);invalidate();}
 
     /** "Off" is only offered for one sound at a time, so nobody silences everything by accident. */

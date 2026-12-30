@@ -37,7 +37,7 @@ final class Screen {
     }
     static final int BACK=0,PAUSE=1,NEXT=2;
     /** Takes button presses. Null while nothing can act on them. */
-    interface Remote { void press(int button); }
+    interface Remote { void press(int button);void seek(int seconds); }
     static volatile Remote remote;
 
     static final class Track {
@@ -52,5 +52,7 @@ final class Screen {
             if(playing)position+=now-at;
             at=now;playing=play;
         }
+        /** Shows the new place straight away, too. */
+        void move(int to){position=to*1000L;at=android.os.SystemClock.elapsedRealtime();}
     }
 }

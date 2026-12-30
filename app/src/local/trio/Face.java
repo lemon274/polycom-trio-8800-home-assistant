@@ -17,7 +17,18 @@ final class Face extends View {
     private final SimpleDateFormat full,time12,half,date;
     private float u; // one design unit: the screen is 360 wide
     private float smooth;
-    private Bitmap art,glow;private BitmapShader shade;
+    private static final int CLOCK=0,SONG=1,TALK=2,RING=3,FADE_MS=260;
+    /** What one screen shows. The last one is kept, so it can fade out after its contents are gone. */
+    private static final class Scene {
+        int kind,phase;String heard,reply,ringing;Screen.Track track;Art art;
+        boolean same(Scene o){return kind==o.kind&&(kind!=SONG||art==o.art&&track.title.equals(o.track.title));}
+    }
+    /** A cover and what is made from it. */
+    private static final class Art { Bitmap cover,blur;BitmapShader shade; }
+    private Scene shown,old;private long changed,frame;
+    private Art art;
+    private Bitmap edge;private int edgeColour;private float lit; // the light around the screen while it listens
+    private float drag=-1;private String dragged="";              // where a finger holds the song's progress, 0 to 1
 
     Face(Context c,TimeZone zone){
         super(c);
@@ -62,30 +73,72 @@ final class Face extends View {
     }
     @Override protected void onDraw(Canvas c){
         u=getWidth()/360f;
-        Screen.Track t=Screen.track;
-        backdrop(c,t);
-        if(Screen.ringing!=null){ring(c,Screen.ringing);return;}
-        if(talking())conversation(c,t);
-        else if(t!=null)song(c,t);
-        else clock(c);
-        foot(c);
+        long now=SystemClock.elapsedRealtime();float step=Math.min(100,now-frame);frame=now;
+        smooth+=(Math.min(1,Screen.level/5500f)-smooth)*(1-(float)Math.exp(-step/115));
+        Scene s=scene();
+        if(shown!=null&&!shown.same(s)){old=shown;changed=now;}
+        shown=s;
+        float part=(now-changed)/(float)FADE_MS;
+        if(part>=1)old=null;
+        if(old!=null){
+            paint(c,old);
+            c.saveLayerAlpha(0,0,getWidth(),getHeight(),(int)(255*part*part*(3-2*part)),Canvas.ALL_SAVE_FLAG);
+            paint(c,s);c.restore();
+        }else paint(c,s);
+        float goal=s.phase==Screen.LISTENING&&s.kind==TALK?1:0;
+        lit+=(goal-lit)*(1-(float)Math.exp(-step/130));
+        if(Math.abs(goal-lit)<.01f)lit=goal;
+        if(lit>0)shine(c,now);
+        // Only while something moves: the wake word shares this processor.
+        if(old!=null||lit!=goal)postInvalidateDelayed(20);
     }
-    private void backdrop(Canvas c,Screen.Track t){
-        c.drawColor(BG);
-        Bitmap now=t==null?null:t.art;
-        if(now!=art){
-            art=now;glow=null;shade=null;
-            if(now!=null){
-                // Shrinking to a few dots and stretching back is a cheap blur.
-                glow=Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(now,48,48,true),4,6,true);
-                for(int w=8;w<=64;w*=2)glow=Bitmap.createScaledBitmap(glow,w,w*3/2,true);
-                shade=new BitmapShader(now,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
-            }
+    private Scene scene(){
+        Scene s=new Scene();
+        s.phase=Screen.phase;s.heard=Screen.heard;s.reply=Screen.reply;s.ringing=Screen.ringing;s.track=Screen.track;
+        s.kind=s.ringing!=null?RING:talking()?TALK:s.track!=null?SONG:CLOCK;
+        Bitmap now=s.track==null?null:s.track.art;
+        if(now==null)art=null;
+        else if(art==null||art.cover!=now){
+            art=new Art();art.cover=now;
+            // Shrinking to a few dots and stretching back is a cheap blur.
+            art.blur=Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(now,48,48,true),4,6,true);
+            for(int w=8;w<=64;w*=2)art.blur=Bitmap.createScaledBitmap(art.blur,w,w*3/2,true);
+            art.shade=new BitmapShader(now,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
         }
-        if(glow==null)return;
+        s.art=art;
+        return s;
+    }
+    private void paint(Canvas c,Scene s){
+        backdrop(c,s.art);
+        if(s.kind==RING){ring(c,s.ringing);return;}
+        if(s.kind==TALK)conversation(c,s);
+        else if(s.kind==SONG)song(c,s.track,s.art);
+        else clock(c);
+        foot(c,s);
+    }
+    /** A soft light around the edges: it hears you. It breathes, and grows with your voice. */
+    private void shine(Canvas c,long now){
+        int colour=Look.accent()&0xffffff;
+        if(edge==null||edgeColour!=colour){
+            int w=90,h=Math.round(90f*getHeight()/getWidth());int[] dots=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                // Each side fades over about 20 design units. Together they round the corners.
+                double a=Math.exp(-4*Math.min(x,w-1-x)/19.),b=Math.exp(-4*Math.min(y,h-1-y)/19.);
+                dots[y*w+x]=(int)(165*(1-(1-a)*(1-b)))<<24|colour;
+            }
+            edge=Bitmap.createBitmap(dots,w,h,Bitmap.Config.ARGB_8888);edgeColour=colour;
+        }
+        float breath=.5f+.5f*(float)Math.sin(now/520.);
+        pen.setShader(null);pen.setColor(0xffffffff);pen.setAlpha((int)(255*lit*(.55f+.2f*breath+.25f*smooth)));
+        box.set(0,0,getWidth(),getHeight());c.drawBitmap(edge,null,box,pen);
+    }
+    @Override protected void onSizeChanged(int w,int h,int a,int b){edge=null;android.util.Log.i("TrioLocal","screen "+w+" x "+h);}
+    private void backdrop(Canvas c,Art a){
+        c.drawColor(BG);
+        if(a==null)return;
         pen.setShader(null);pen.setColor(0xffffffff);
         box.set(-getWidth()*.2f,-getHeight()*.1f,getWidth()*1.2f,getHeight()*1.1f);
-        c.drawBitmap(glow,null,box,pen);
+        c.drawBitmap(a.blur,null,box,pen);
         c.drawColor(0xb80a151b);
     }
     private void clock(Canvas c){
@@ -155,15 +208,15 @@ final class Face extends View {
         float x=(getWidth()-pen.measureText(s+next))/2;
         c.drawText(s,x,46*u,pen);x+=pen.measureText(s);pen.setColor(Look.accent());c.drawText(next,x,46*u,pen);
     }
-    private void song(Canvas c,Screen.Track t){
+    private void song(Canvas c,Screen.Track t,Art art){
         small(c);
         float side=230*u,x=(getWidth()-side)/2,y=68*u;
         box.set(x,y,x+side,y+side);
-        if(shade!=null){
-            Matrix m=new Matrix();float k=side/Math.min(art.getWidth(),art.getHeight());
-            m.setScale(k,k);m.postTranslate(x-(art.getWidth()*k-side)/2,y-(art.getHeight()*k-side)/2);
-            shade.setLocalMatrix(m);
-            pen.setStyle(Paint.Style.FILL);pen.setColor(0xffffffff);pen.setShader(shade);
+        if(art!=null){
+            Matrix m=new Matrix();float k=side/Math.min(art.cover.getWidth(),art.cover.getHeight());
+            m.setScale(k,k);m.postTranslate(x-(art.cover.getWidth()*k-side)/2,y-(art.cover.getHeight()*k-side)/2);
+            art.shade.setLocalMatrix(m);
+            pen.setStyle(Paint.Style.FILL);pen.setColor(0xffffffff);pen.setShader(art.shade);
             c.drawRoundRect(box,14*u,14*u,pen);pen.setShader(null);
         }else{
             pen.setShader(null);pen.setStyle(Paint.Style.FILL);pen.setColor(0xff16303b);c.drawRoundRect(box,14*u,14*u,pen);
@@ -172,13 +225,22 @@ final class Face extends View {
         y+=side+14*u;
         y+=block(c,t.title,y,62*u,25,17,Typeface.DEFAULT,WHITE)+23*u;
         style(LIGHT,19,SUB);line(c,t.artist,y);
-        y=getHeight()-172*u;
+        y=getHeight()-BAR_UP*u;
         float left=36*u,right=getWidth()-36*u;
-        long at=place(t);
+        boolean held=drag>=0;
+        long at=held?place(drag,t)*1000L:place(t);
         pen.setStyle(Paint.Style.STROKE);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(4*u);
         if(t.seconds>0){
             pen.setColor(0x40ffffff);c.drawLine(left,y,right,y,pen);
-            pen.setColor(Look.accent());c.drawLine(left,y,left+(right-left)*Math.min(1,at/(t.seconds*1000f)),y,pen);
+            pen.setColor(Look.accent());float to=left+(right-left)*(held?drag:Math.min(1,at/(t.seconds*1000f)));
+            c.drawLine(left,y,to,y,pen);
+            pen.setStyle(Paint.Style.FILL);c.drawCircle(to,y,(held?11:6)*u,pen);
+            if(held){
+                // Above the finger, over whatever is there.
+                style(Typeface.DEFAULT,20,WHITE);String s=minutes(at/1000);float half=pen.measureText(s)/2+12*u,mid=Math.max(half+8*u,Math.min(getWidth()-half-8*u,to));
+                pen.setColor(0xff16303b);box.set(mid-half,y-62*u,mid+half,y-28*u);c.drawRoundRect(box,17*u,17*u,pen);
+                pen.setColor(WHITE);c.drawText(s,mid-half+12*u,y-38*u,pen);
+            }
         }
         style(Typeface.DEFAULT,13,SUB);
         c.drawText(minutes(at/1000),left,y+22*u,pen);
@@ -188,7 +250,20 @@ final class Face extends View {
     }
     // Volume is left to the Trio's own keys.
     private static final int[] ROW={Screen.BACK,Screen.PAUSE,Screen.NEXT};
-    private static final float ROW_UP=102;
+    private static final float ROW_UP=102,BAR_UP=172;
+    private static int place(float part,Screen.Track t){return Math.max(0,Math.min(t.seconds-1,Math.round(part*t.seconds)));}
+    /** A finger on the progress bar takes hold of it. */
+    boolean grab(float x,float y){
+        Screen.Track t=Screen.track;
+        if(talking()||Screen.ringing!=null||t==null||t.seconds<2||Screen.remote==null||Math.abs(y-(getHeight()-BAR_UP*u))>25*u)return false;
+        dragged=t.title;slide(x);return true;
+    }
+    void slide(float x){drag=Math.max(0,Math.min(1,(x-36*u)/(getWidth()-72*u)));invalidate();}
+    /** The second to jump to, or -1 if the song went away meanwhile. */
+    int release(){
+        Screen.Track t=Screen.track;float part=drag;drag=-1;invalidate();
+        return part<0||t==null||t.seconds<2||talking()||!t.title.equals(dragged)?-1:place(part,t);
+    }
     private float middle(int i){return getWidth()/2f+(i-1)*84*u;}
     private int pressed=-1;
     void press(int button){pressed=button;invalidate();}
@@ -218,9 +293,9 @@ final class Face extends View {
         c.drawRect(x-18*u,y-46*u,x+40*u,y-30*u,pen);
     }
     private static String minutes(long s){return s/60+(s%60<10?":0":":")+s%60;}
-    private void conversation(Canvas c,Screen.Track t){
+    private void conversation(Canvas c,Scene s){
         small(c);
-        String heard=Screen.heard,reply=Screen.reply;int phase=Screen.phase;
+        String heard=s.heard,reply=s.reply;int phase=s.phase;
         float top=86*u,bottom=getHeight()-(phase==Screen.IDLE?70:170)*u;
         // A question from the assistant stays up while it waits for the answer.
         if(!heard.isEmpty())top+=block(c,"\u201c"+heard+"\u201d",top,(bottom-top)*(reply.isEmpty()?1:.4f),reply.isEmpty()?32:22,16,LIGHT,reply.isEmpty()?WHITE:SUB)+26*u;
@@ -230,7 +305,6 @@ final class Face extends View {
     }
     private void bars(Canvas c,int phase,float y){
         long now=SystemClock.elapsedRealtime();
-        smooth+=(Math.min(1,Screen.level/5500f)-smooth)*.35f;
         pen.setShader(null);pen.setStyle(Paint.Style.STROKE);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(6*u);
         for(int i=0;i<9;i++){
             float x=getWidth()/2f+(i-4)*15*u,wave=.5f+.5f*(float)Math.sin(now/(phase==Screen.THINKING?260.:150.)-i*.8);
@@ -239,13 +313,13 @@ final class Face extends View {
             c.drawLine(x,y-tall*u,x,y+tall*u,pen);
         }
     }
-    private void foot(Canvas c){
+    private void foot(Canvas c,Scene s){
         float y=getHeight()-26*u;
         String p=Screen.problem;
         if(!p.isEmpty()){style(Typeface.DEFAULT,15,AMBER);line(c,p,y-24*u);}
-        else if(Screen.track==null&&!talking()){style(LIGHT,16,SUB);centre(c,"Say \u201cOkay Nabu\u201d",y-32*u);}
+        else if(s.kind==CLOCK){style(LIGHT,16,SUB);centre(c,"Say \u201cOkay Nabu\u201d",y-32*u);}
         if(Look.debug()){style(Typeface.DEFAULT,12,AMBER);centre(c,"Debug mode",18*u);}
-        if(talking())return;
+        if(s.kind==TALK)return;
         style(Typeface.DEFAULT,14,0x99adbfca);
         c.drawText("Lights",32*u,y,pen);
         c.drawText("Settings",getWidth()-32*u-pen.measureText("Settings"),y,pen);

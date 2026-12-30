@@ -41,11 +41,15 @@ Measured in a simulation of the Trio's microphone with computer-generated voices
 
 **The screen** (`Face.java`, state in `Screen.java`). A clock when idle, dimmed after a minute and very dim at night (`Look.java` has the choices from the Settings page). A song shows its title, cover and progress, which the Trio asks Music Assistant for (TCP 9000, picture from 8097). During a request, Home Assistant sends the words it understood and the answer as SIP `MESSAGE`s inside the call. They are never logged or stored on the Trio.
 
+While it listens, a soft light glows around the edges. When the screen changes, the last one is drawn once more from a kept copy of what it showed and fades out under the new one. Both redraw only while something moves, because the wake word shares the processor.
+
+The app asks Android for full screen (`MainActivity.bare`). It handles the volume keys itself, because Android's volume box would bring the buttons back.
+
 **Sounds** (`Sounds.java`, `Options.java`). In Settings → Sounds, use the arrows at the bottom to change pages. All selects a complete set. The Alarm tab also has standalone choices and controls both timers and alarms. Tap a sound to hear one preview and save it. Thinking and alarms repeat during use.
 
 `app/sounds/make.py` generates Classic and levels the voice cues in `app/sounds/sets/`. Each set has `<name>-wake.wav`, `<name>-thinking.wav` and `<name>-gave-up.wav`. Put a dedicated loop in `app/sounds/alarms/<name>-alarm.wav` at its intended volume. A set without one uses three wake chimes and a pause. Use 24 kHz mono 16-bit PCM WAVs. Register complete sets in both `SETS` and `ALARMS` in `Sounds.java`, and standalone loops only in `ALARMS`.
 
-**Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Talking to the Trio freezes the song and it carries on afterwards, unless you said stop.
+**Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Dragging the progress bar sends Music Assistant `time <seconds>`, and it starts the song from there. Talking to the Trio freezes the song and it carries on afterwards, unless you said stop.
 
 **Volume.** The Trio has one volume, but the app keeps two numbers. While the assistant talks, a sound plays or an alarm rings, the music is stopped and the volume is moved to the assistant's. Afterwards the music's comes back. Music Assistant only knows the music's: the app turns volume changes from Music Assistant into the Trio's volume, and tells Music Assistant (TCP 9000) when the Trio's keys change it. Volume 0 silences only the music, so spoken answers are still heard. The app remembers the volume, because the Trio goes back to 5 of 100 when it restarts.
 

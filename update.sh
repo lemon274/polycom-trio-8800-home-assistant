@@ -37,7 +37,7 @@ main() {
         same "$old" custom_components ||
             say 'The Home Assistant part changed too. Update "Trio Local" in HACS, or copy custom_components/trio_local again, then restart Home Assistant.'
         same "$old" homeassistant/automations ||
-            say 'The music commands changed too. Run homeassistant/automations/make.py and paste the two files again (see docs/setup.md, step 8).'
+            say 'The music commands changed too. Run homeassistant/automations/make.py and paste the files again (see docs/setup.md, step 8).'
     elif [ -z "$old" ]; then
         say 'First time with this command: make sure the Home Assistant part is current too (docs/setup.md, step 4).'
     fi

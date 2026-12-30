@@ -1,5 +1,5 @@
 """Voice control of music on the Trio. Writes trio_music.json and trio_music_player.json,
-two Home Assistant automations, using the music settings in config.env."""
+two Home Assistant automations, and the script trio_music_stop.json, using the music settings in config.env."""
 import json,re,sys
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
@@ -49,7 +49,7 @@ a={
   # Two matching triggers would both run, so no phrase below may fit two of them.
   trig("play","[(can|could|will|would) you] [please] play {what}","put on some {what}","i (want|wanna|want to) (hear|listen to) {what}"),
   trig("pause","pause","pause [(the|this)] (music|song|it)","pause it"),
-  trig("stop","stop","stop [(the|this|that)] (music|song)","stop (it|this|that)","stop playing [(music|the music|this|that|it)]","shut up","turn (this|that) (music|song) off","turn [the] music off","turn off the music"),
+  trig("stop","stop","[(can|could|will|would) you] [please] (stop|end|kill) [(the|this|that|my)] (music|song) [please]","stop (it|this|that)","[(can|could|will|would) you] [please] stop playing [(music|the music|this|that|it|this song|that song)] [please]","shut up","[(can|could|will|would) you] [please] turn [(the|this|that|my)] (music|song) off [please]","[(can|could|will|would) you] [please] turn off [(the|this|that|my)] (music|song) [please]"),
   trig("resume","(resume|unpause|continue|keep playing|play)","(resume|unpause|continue) (the music|the song|music|playing|it)"),
   trig("next","skip","skip (this|it|song|this song|the song|this one)","(next|skip to the next) (song|track|one)","next [please]"),
   trig("previous","(previous|last) (song|track)","go back to the (previous|last) (song|track|one)","go back a song"),
@@ -102,4 +102,7 @@ b={"alias":"Trio music player","description":"Starts what 'Trio music by voice' 
    "sequence":[{"action":"media_player.media_{{ "+E+"kind }}","target":{"entity_id":P}}]}],
   "default":[act("media_player.shuffle_set",shuffle="{{ "+E+"mix }}"),
    act("music_assistant.play_media",media_id="{{ "+E+"uri }}",media_type="{{ "+E+"kind }}",enqueue="replace")]}]}
-for name,body in(("trio_music",a),("trio_music_player",b)):(HERE/(name+".json")).write_text(json.dumps(body,indent=1))
+# For the AI: whatever is said in other words. Expose this script to Assist.
+c={"alias":"Stop the music","description":"Stops the music on the speaker completely and clears the song from its screen. Use this whenever someone wants the music or song stopped, turned off or ended, or does not want to hear it any more, also when it is already paused. Not for a short pause.",
+ "icon":"mdi:music-off","mode":"single","sequence":[act("media_player.media_stop")]}
+for name,body in(("trio_music",a),("trio_music_player",b),("trio_music_stop",c)):(HERE/(name+".json")).write_text(json.dumps(body,indent=1))

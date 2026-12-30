@@ -1,5 +1,15 @@
 # Changes
 
+## 0.13.0
+
+**Update the app** (`./update.sh`). If you use the music commands, also run `make.py`, send the files again and expose the new script *Stop the music* to Assist (step 8). The Home Assistant part has not changed.
+
+- **A soft glow** around the screen while it listens. It grows with your voice.
+- **Gentle fades** between the clock, music and conversation, and for the Lights and Settings pages.
+- **No Android buttons.** Tap **OK** once in Android's box about full screen. Swipe in from the top or bottom edge to see the buttons for a moment.
+- **Drag the progress bar** to jump within a song.
+- **"Stop" really stops**, however you say it. Longer sentences went to the AI, which could only pause.
+
 ## 0.12.0
 
 **Update the app** (`./update.sh`). If you use the music commands, run `make.py` and send both automations again (step 8). The Home Assistant part has not changed.

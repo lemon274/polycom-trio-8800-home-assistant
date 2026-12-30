@@ -121,7 +121,7 @@ sudo iptables -I INPUT 1 -s <TRIO_IP> -p tcp --dport 8870 -j ACCEPT
 sudo iptables -D INPUT -s <TRIO_IP> -p tcp --dport 8870 -j ACCEPT
 ```
 
-On the Trio, press **Home**. If it asks which app to use, pick **Trio Local** and **Always**. The clock appears and it listens straight away. It should also start by itself after a power cut.
+On the Trio, press **Home**. If it asks which app to use, pick **Trio Local** and **Always**. The clock appears and it listens straight away. The first time, Android shows a blue box about leaving full screen: tap **OK**, because no other touch works until then. Swipe in from the top or bottom edge whenever you need Android's buttons. It should also start by itself after a power cut.
 
 Installing always brings Poly's own screen to the front for a few seconds. The app then returns by itself.
 
@@ -180,16 +180,20 @@ python3 homeassistant/automations/make.py
 python3 homeassistant/automations/check.py
 ```
 
-This writes two automations. For each file, either create a new automation in Home Assistant, choose *Edit in YAML* and paste the file (JSON is valid YAML), or send it with a long-lived token kept in a private file:
+This writes two automations and a script, `trio_music_stop.json`. For each file, either create a new automation (or script) in Home Assistant, choose *Edit in YAML* and paste the file (JSON is valid YAML), or send them with a long-lived token kept in a private file:
 
 ```sh
 for a in trio_music trio_music_player; do
   curl -fsS -H @"$HA_HEADER_FILE" -H 'Content-Type: application/json' \
     --data @homeassistant/automations/$a.json http://<HA_IP>:8123/api/config/automation/config/$a
 done
+curl -fsS -H @"$HA_HEADER_FILE" -H 'Content-Type: application/json' \
+  --data @homeassistant/automations/trio_music_stop.json http://<HA_IP>:8123/api/config/script/config/trio_music_stop
 ```
 
 `HA_HEADER_FILE` holds one line: `Authorization: Bearer <token>`. No restart is needed.
+
+Then expose the script *Stop the music* to Assist (Settings, Voice assistants, Expose). An AI has no other way to stop music, so without it a longer sentence such as "I don't like this one, turn the music off" only pauses it.
 
 Then say "Okay Nabu, play some music", and "Hey Nabu, stop" while it plays. "Play some music" uses the playlist named in `LIKED_PLAYLIST`.
 

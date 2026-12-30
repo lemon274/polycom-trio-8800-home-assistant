@@ -15,9 +15,10 @@ Turns a Polycom Trio 8800 conference speaker, now sold under the name Poly, into
 - Music plays through Music Assistant. Say "play…", "skip", "like this song", "set volume to 35%", "what song is this". Talking to it pauses the song.
 - A Settings page for sounds (10 sets for the assistant, 16 alarms), colours, clock, brightness, night hours and how easily it wakes.
 - **Private by design:** nothing you say is stored, unless you turn on debug mode. [What is kept, and where](docs/privacy.md).
-- On-screen buttons for back, pause and skip. The Trio's own keys set the volume.
+- On-screen buttons for back, pause and skip, and a progress bar you can drag. The Trio's own keys set the volume.
+- A soft glow around the screen while it listens, gentle fades, and no Android buttons.
 
-![The screen: clock with weather and timers, a song, an answer, a timer ringing, lights, settings](docs/screen.png)
+![The screen: clock with weather and timers, a song, listening, an answer, a timer ringing, lights, settings](docs/screen.png)
 
 *Pictures from an emulator with made-up content.*
 
