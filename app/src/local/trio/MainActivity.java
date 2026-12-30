@@ -11,11 +11,12 @@ import java.util.*;
 /** The screen. Opening it always starts listening. */
 public final class MainActivity extends Activity {
     private static final TimeZone ZONE=TimeZone.getTimeZone(Config.TIME_ZONE);
-    private static final int BRIGHT_MS=60000,NIGHT_FROM=22,NIGHT_TO=7;
+    private static final int BRIGHT_MS=60000;
     /** On screen right now. */
     static volatile boolean shown;
     private Face face;
     private Options options;
+    private Home home;
     private String drawn="";
     private long lively;
     private float light=-2;
@@ -23,10 +24,13 @@ public final class MainActivity extends Activity {
     public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        face=new Face(this,ZONE);
+        Look.load(this);
+        // Without this the keys change the ringtone whenever nothing is playing.
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        face=new Face(this,ZONE);home=new Home(this);
         options=new Options(this,new Runnable(){public void run(){poly();}});
         android.widget.FrameLayout both=new android.widget.FrameLayout(this);
-        both.addView(face);both.addView(options);
+        both.addView(face);both.addView(home);both.addView(options);
         setContentView(both);
         face.setOnTouchListener(new View.OnTouchListener(){public boolean onTouch(View v,MotionEvent e){
             boolean down=e.getAction()==MotionEvent.ACTION_DOWN,up=e.getAction()==MotionEvent.ACTION_UP;
@@ -43,17 +47,21 @@ public final class MainActivity extends Activity {
                 pressing=false;face.press(-1);
                 if(used||!up)return true;
                 if(face.settingsAt(e.getX(),e.getY()))options.show();
+                else if(face.homeAt(e.getX(),e.getY()))home.show();
                 else if(Screen.phase==Screen.IDLE&&Screen.until!=0)Screen.until=1; // Seen the answer: back to the song or the clock.
             }
             return true;
         }});
     }
-    private boolean pressing,waking;
+    private boolean pressing,waking,hushing;
     @Override public boolean dispatchTouchEvent(MotionEvent e){
-        if(options.open())lively=SystemClock.elapsedRealtime();
+        if(options.open()||home.open())lively=SystemClock.elapsedRealtime();
+        // While it rings, a touch anywhere stops it and does nothing else.
+        if(e.getAction()==MotionEvent.ACTION_DOWN)hushing=Alarm.silence();
+        if(hushing){lively=SystemClock.elapsedRealtime();return true;}
         return super.dispatchTouchEvent(e);
     }
-    @Override public void onBackPressed(){if(options.open())options.close();else super.onBackPressed();}
+    @Override public void onBackPressed(){if(options.open())options.close();else if(home.open())home.close();else super.onBackPressed();}
     private void poly(){
         try{
             Intent launch=getPackageManager().getLaunchIntentForPackage("polycom.home.spipgui");
@@ -70,9 +78,9 @@ public final class MainActivity extends Activity {
     private void dim(){
         long now=SystemClock.elapsedRealtime();
         Screen.Track t=Screen.track;
-        if(Face.talking()||t!=null&&t.playing)lively=now;
+        if(Face.talking()||Screen.ringing!=null||t!=null&&t.playing)lively=now;
         int hour=Calendar.getInstance(ZONE).get(Calendar.HOUR_OF_DAY);
-        float want=now-lively<BRIGHT_MS?-1:hour>=NIGHT_FROM||hour<NIGHT_TO?.02f:.35f;
+        float want=options.open()&&now<options.previewUntil?options.preview:now-lively<BRIGHT_MS?-1:Look.idle(hour);
         if(want==light)return;
         light=want;
         WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=want;getWindow().setAttributes(p);
@@ -80,12 +88,13 @@ public final class MainActivity extends Activity {
     private final Runnable update=new Runnable(){public void run(){
         if(!Face.talking()&&Screen.until!=0){Screen.until=0;Screen.heard=Screen.reply="";}
         // A request, or nobody touching it for a while, brings the normal screen back.
-        if(options.open()&&(Face.talking()||SystemClock.elapsedRealtime()-lively>=BRIGHT_MS))options.close();
+        if(Face.talking()||Screen.ringing!=null||SystemClock.elapsedRealtime()-lively>=BRIGHT_MS){if(options.open())options.close();if(home.open())home.close();}
+        if(home.open())home.refresh();
         String key=face.key();
         if(!key.equals(drawn)){drawn=key;face.invalidate();}
         dim();
         // The wake word shares this processor, so only move when there is something to see.
-        face.postDelayed(this,Screen.phase!=Screen.IDLE?50:200);
+        face.postDelayed(this,Screen.phase!=Screen.IDLE||Screen.ringing!=null?50:200);
     }};
     protected void onResume(){
         super.onResume();
@@ -94,5 +103,5 @@ public final class MainActivity extends Activity {
         startService(new Intent(this,Listener.class));
         face.removeCallbacks(update);update.run();
     }
-    protected void onPause(){shown=false;options.close();face.removeCallbacks(update);super.onPause();}
+    protected void onPause(){shown=false;options.close();home.close();face.removeCallbacks(update);super.onPause();}
 }

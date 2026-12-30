@@ -7,6 +7,8 @@
  │  mic → wake word models   │  UDP 15060/62   │  → your voice assistant:     │
  │  one call per request  ───┼───────────────► │    speech → agent → voice    │
  │  plays the reply          │ ◄───────────────┤                              │
+ │  screen, timers        ◄──┼───────────────► │  lights, weather, timers,    │
+ │                           │  TCP 15061      │  announcements               │
  │  music player          ◄──┼─────────────────┤ Music Assistant (TCP 3483,   │
  └───────────────────────────┘  SlimProto+PCM  │  HTTP 8097)                  │
                                                └──────────────────────────────┘
@@ -18,6 +20,8 @@
 
 - the strict model is at least 90% sure and the check does not object, or
 - the loose one is at least 97% sure and the check is at least 85% sure.
+
+These are the limits for *Normal*. *Wakes up* on the Settings page has a stricter and a looser step. On recorded voices, *More easily* catches about 4 to 5 in 100 more, and is fooled by similar phrases about half as often again.
 
 Measured with computer-generated voices: of 1,400 clips from deep to very high voices, 93 to 98% of "Okay Nabu" and 87 to 95% of "Hey Nabu" woke it, with the highest voices at the lower end. Of 508 noisy clips of similar phrases such as "hey now" and "okay maybe", 11 woke it wrongly, and none of the 13 "hey man". There were no false alarms in 4.4 hours of recorded dinner-party chatter. The measurements are a guide, not a promise for your room.
 
@@ -33,13 +37,17 @@ Measured with computer-generated voices: of 1,400 clips from deep to very high v
 
 **When the AI is off** (`agent.py`). Before each request the component checks for up to 1.5 seconds whether the agent's own server answers. If not, Home Assistant's built-in agent takes the request, so lights and music still work, and anything it does not understand gets "The AI is unavailable right now". The same message replaces technical errors, and an AI that goes silent for 30 seconds.
 
-**The screen** (`Face.java`, state in `Screen.java`). A clock when idle, dimmed after a minute and very dim from 22:00 to 07:00. A song shows its title, cover and progress, which the Trio asks Music Assistant for (TCP 9000, picture from 8097). During a request, Home Assistant sends the words it understood and the answer as SIP `MESSAGE`s inside the call. They are never logged or stored on the Trio.
+**The screen** (`Face.java`, state in `Screen.java`). A clock when idle, dimmed after a minute and very dim at night (`Look.java` has the choices from the Settings page). A song shows its title, cover and progress, which the Trio asks Music Assistant for (TCP 9000, picture from 8097). During a request, Home Assistant sends the words it understood and the answer as SIP `MESSAGE`s inside the call. They are never logged or stored on the Trio.
 
 **Sounds** (`Sounds.java`, `Options.java`). `app/sounds/make.py` makes the classic set and brings the others in `app/sounds/sets/` to the same loudness. To add a set, put its three wav files there and its name in `Sounds.java`.
 
 **Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Talking to the Trio freezes the song and it carries on afterwards, unless you said stop.
 
-**Volume.** There is one volume: the Trio's own. The app turns volume changes from Music Assistant into the Trio's volume, and tells Music Assistant (TCP 9000) when the Trio's keys change it. Volume 0 silences only the music, so spoken answers are still heard. The app remembers the volume, because the Trio goes back to 5 of 100 when it restarts.
+**Volume.** The Trio has one volume, but the app keeps two numbers. While the assistant talks, a sound plays or an alarm rings, the music is stopped and the volume is moved to the assistant's. Afterwards the music's comes back. Music Assistant only knows the music's: the app turns volume changes from Music Assistant into the Trio's volume, and tells Music Assistant (TCP 9000) when the Trio's keys change it. Volume 0 silences only the music, so spoken answers are still heard. The app remembers the volume, because the Trio goes back to 5 of 100 when it restarts.
+
+**The second line** (`Link.java`, `link.py`). The Trio keeps one TCP connection open to port 15061 and both sides send one JSON object per line. Home Assistant sends exposed lights and scenes, the weather, timers and announcements whenever they change. The Trio sends taps and whether debug mode is on. A tap only works for something that is exposed to Assist.
+
+**Timers and alarms** (`Alarm.java`, `alarms.py`). Timers are Home Assistant's own. It has no alarm clock, so the component adds sentences for one and saves the times. The Trio counts down by itself and rings by itself, so a lost connection does not matter.
 
 **Music commands** (`homeassistant/automations/make.py`) are sentence triggers. Two triggers that match the same phrase would both run, so `check.py` tests for that. The spoken reply is released first, because starting a song takes about 4 seconds.
 

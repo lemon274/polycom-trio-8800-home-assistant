@@ -41,7 +41,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             credentials=[],
         )
         self.hass = Mock()
-        self.hass.data = {t.DATA_CONFIG: {}}
+        self.hass.data = {t.DATA_CONFIG: {}, t.KEY_ASSIST_PIPELINE: NS(pipeline_debug={})}
         self.hass.auth.async_get_user = AsyncMock(return_value=self.user)
         self.available = self.enterContext(
             patch.object(t.agent, "available", return_value=True)
@@ -295,6 +295,7 @@ class StartTests(unittest.IsolatedAsyncioTestCase):
         tasks = []
         hass = NS(
             data={},
+            services=NS(async_register=Mock()),
             bus=NS(async_listen_once=Mock()),
             async_create_background_task=lambda coro, name: tasks.append(
                 asyncio.create_task(coro)
@@ -305,6 +306,7 @@ class StartTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(t, "RETRY_SECONDS", 0),
             patch.object(t, "selected", checks),
+            patch.object(t, "Link", return_value=AsyncMock()),
             patch.object(t, "identity", AsyncMock(return_value="u")),
             patch.object(
                 asyncio.get_running_loop(), "create_datagram_endpoint", new=bind

@@ -56,7 +56,7 @@ In **Settings, Voice assistants**, make one named exactly **Trio Local** (or set
 - **Speech-to-text, conversation agent and text-to-speech:** any that already work. The original setup uses the Whisper and Piper apps and a local language model on another computer.
 - **Prefer handling commands locally:** on. Simple commands then skip the AI, are much faster, and keep working while the AI is off.
 - **Wake word:** none. The Trio does that part.
-- In the **Expose** tab, choose the devices it may control.
+- In the **Expose** tab, choose the devices it may control. The lights and scenes you choose are also the ones on the Trio's screen.
 
 Test it by typing a request in Home Assistant's own Assist window first. If it does not work there, it will not work on the Trio.
 
@@ -81,9 +81,10 @@ Then, either way:
      host: 192.168.1.10     # Home Assistant's own address
      trio: 192.168.1.50     # the Trio
      # pipeline: Trio Local # only if you used another name
+     # weather: weather.home # only if you have more than one
    ```
 2. Check the configuration under Developer tools, then restart Home Assistant.
-3. Look in the log for `Trio Local not listening yet`. The words after it say what is wrong. It tries again every 15 seconds, and logs `Trio Local is listening now` once that works. No message means it is listening, on UDP 15060 (calls) and 15062 (audio).
+3. Look in the log for `Trio Local not listening yet`. The words after it say what is wrong. It tries again every 15 seconds, and logs `Trio Local is listening now` once that works. No message means it is listening, on UDP 15060 (calls), UDP 15062 (audio) and TCP 15061 (screen, timers and announcements).
 
 If Home Assistant runs in Docker, it needs host networking.
 
@@ -140,11 +141,19 @@ python3 tools/trio.py log
 |---|---|
 | `WAKE 1 okay 97% check=99%` | Heard the wake word, and which rule matched |
 | `voice turn 1 finished … interrupted=false levels=0014787…` | One request, and whether the wake word cut it short. `levels` is loudness per tenth of a second, 0 to 9 |
-| `peak=… score=82% hey=95% check=60/70%` | Written every 2 seconds. The best scores since the last wake show near misses. `check` is for "hey" and for "okay" |
+| `peak=… score=82% hey=95% check=60/70%` | The best scores since the last wake show near misses. `check` is for "hey" and for "okay" |
 
-The log never contains audio or words. What was understood is in Home Assistant: Settings, Voice assistants, Trio Local, Debug.
+The last kind is written only for a new near miss, or always while debug mode is on.
 
-The Trio starts quiet. Use its volume keys, or with music set up, say "set volume to 60%". The voice, the sounds and the music share one volume.
+The log never contains audio or words. To see what was understood, turn on **debug mode** on the Trio (tap *Settings*), try again, and look in Home Assistant: Settings, Voice assistants, Trio Local, Debug. Turn it off again afterwards.
+
+**Two volumes.** The assistant has its own, 40% at first. Change it on the Settings page, with the Trio's volume keys while it is talking, or by saying "set your voice volume to 60%" or "speak up". At any other time the keys set the music, as does "set volume to 60%".
+
+**Timers and alarms.** Say "set a pizza timer for 10 minutes", "how long is left on the pizza timer", "wake me at 6:30", "cancel my alarm". They ring on the Trio, at 40% or louder, for up to 3 minutes. Tap anywhere or say "Okay Nabu" to stop. Alarms ring once; repeating ones are not possible. A running timer still rings if Home Assistant restarts meanwhile, but it can then no longer be cancelled by voice.
+
+**Lights and weather.** Tap the clock for the lights and scenes you exposed in step 3. The weather comes from Home Assistant's weather integration.
+
+**Announcements.** In any automation, use the action `trio_local.announce` with a `message`. The Trio plays a chime, shows it and says it. If someone is talking to it, the message waits.
 
 ## 8. Music (optional)
 

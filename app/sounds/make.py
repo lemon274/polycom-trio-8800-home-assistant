@@ -32,14 +32,19 @@ def loudness(x):
 def write(name,x):
     (OUT/f"{name}.pcm").write_bytes(array.array("h",[int(max(-1,min(1,v))*32767) for v in x]).tobytes())
     print(f"{name:18} {len(x)/R:.2f} s  peak {max(map(abs,x)):.2f}  loudness {loudness(x):.3f}")
+def alarm(name,x):
+    """The wake sound three times and a pause. The app repeats it until someone stops it."""
+    write(name+"-alarm",(x+[0.0]*int(max(.12*R,.4*R-len(x))))*3+[0.0]*int(.8*R))
 OUT.mkdir(parents=True,exist_ok=True)
 want={}
 for kind,x in S.items():
     top=max(map(abs,x));x=[v*PEAK[kind]/top for v in x];want[kind]=loudness(x);write("classic-"+kind,x)
+    if kind=="wake":alarm("classic",x)
 for f in sorted((HERE/"sets").glob("*.wav")):
     with wave.open(str(f)) as w:
         if (w.getframerate(),w.getnchannels(),w.getsampwidth())!=(R,1,2):raise SystemExit(f"{f.name} must be 24 kHz, mono, 16 bit")
         x=[v/32768 for v in array.array("h",w.readframes(w.getnframes()))]
     kind=next((k for k in S if f.stem.endswith("-"+k)),None)
     if not kind:raise SystemExit(f"{f.name}: the name must end in -wake, -thinking or -gave-up")
-    gain=min(want[kind]/loudness(x),.95/max(map(abs,x)));write(f.stem,[v*gain for v in x])
+    gain=min(want[kind]/loudness(x),.95/max(map(abs,x)));x=[v*gain for v in x];write(f.stem,x)
+    if kind=="wake":alarm(f.stem[:-5],x)

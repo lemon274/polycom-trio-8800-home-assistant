@@ -43,7 +43,7 @@ when=lambda i,seq:{"conditions":[{"condition":"trigger","id":i}],"sequence":seq}
 vol=lambda sign:[act("media_player.volume_set",volume_level="{{ [[(state_attr('%s','volume_level') | float(0.5)) %s 0.1, 1] | min, 0.05] | max }}"%(P,sign)),say("Okay.")]
 a={
  "alias":"Trio music by voice","description":"Play and control music on the Trio.",
- "mode":"parallel","max":6,
+ "mode":"parallel","max":6,"trace":{"stored_traces":0},
  "triggers":[
   # Two matching triggers would both run, so no phrase below may fit two of them.
   trig("play","[(can|could|will|would) you] [please] play {what}","put on some {what}","i (want|wanna|want to) (hear|listen to) {what}"),
@@ -88,7 +88,7 @@ a={
  ]}]}
 # Music Assistant handles these in order, so a stop said while a song is still loading lands after it.
 E="trigger.event.data."
-b={"alias":"Trio music player","description":"Starts what 'Trio music by voice' picked. Same source file.","mode":"parallel","max":8,
+b={"alias":"Trio music player","description":"Starts what 'Trio music by voice' picked. Same source file.","mode":"parallel","max":8,"trace":{"stored_traces":0},
  "triggers":[{"trigger":"event","event_type":"trio_music_play"}],"conditions":[],
  "actions":[{"choose":[{"conditions":[{"condition":"template","value_template":"{{ "+E+"kind in ['stop','pause'] }}"}],
    "sequence":[{"action":"media_player.media_{{ "+E+"kind }}","target":{"entity_id":P}}]}],

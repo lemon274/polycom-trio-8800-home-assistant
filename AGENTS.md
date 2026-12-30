@@ -2,7 +2,7 @@
 
 You are setting up, updating or fixing a Polycom Trio 8800 (also called Poly Trio 8800) as a hands-free Home Assistant voice assistant. It is used as a smart speaker, not for calls.
 
-**Follow [docs/setup.md](docs/setup.md) in order** and check each step before the next. It covers everything from factory reset to updates. The person may not be technical: do what you can yourself, and ask for one thing at a time. Problems are in [docs/troubleshooting.md](docs/troubleshooting.md), the design in [docs/how-it-works.md](docs/how-it-works.md).
+**Follow [docs/setup.md](docs/setup.md) in order** and check each step before the next. It covers everything from factory reset to updates. The person may not be technical: do what you can yourself, and ask for one thing at a time. Problems are in [docs/troubleshooting.md](docs/troubleshooting.md), the design in [docs/how-it-works.md](docs/how-it-works.md), what is stored in [docs/privacy.md](docs/privacy.md).
 
 ## Rules
 

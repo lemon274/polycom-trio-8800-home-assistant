@@ -200,4 +200,5 @@ class Endpoint(asyncio.DatagramProtocol):
             self.task.cancel()
             await asyncio.gather(self.task, return_exceptions=True)
         self.closed = True
-        self.transport.close()
+        if self.transport:
+            self.transport.close()

@@ -1,5 +1,18 @@
 # Changes
 
+## 0.11.0
+
+**Update both parts:** the app (`./update.sh`) and the Home Assistant part, then restart Home Assistant. If a firewall is between them, open TCP 15061 from the Trio to Home Assistant. If you use the music commands, run `make.py` and send both automations again (step 8).
+
+- **Its own volume for the assistant.** You can hear it answer even when the music is quiet.
+- **Timers and alarms** by voice, with a countdown on the screen.
+- **Lights and scenes** on the screen: tap the clock. The wake word brings the normal screen back.
+- **Weather** under the clock.
+- **Announcements** with the action `trio_local.announce`.
+- **Privacy:** the words of a request and the answer's sound file are no longer kept in Home Assistant. *Debug mode* turns the Debug page back on for testing. [What is kept, and where](docs/privacy.md).
+- **More settings:** how easily it wakes, colour, 12 or 24 hours, clock style, brightness, night hours, and an alarm sound for every set.
+- The volume keys always change the sound volume, also when nothing is playing.
+
 ## 0.10.0
 
 **Update the app** (`./update.sh`). The Home Assistant part has not changed.

@@ -7,14 +7,19 @@ Turns a Polycom Trio 8800 conference speaker, now sold under the name Poly, into
 - Speech recognition, the assistant and the voice are whatever your Home Assistant uses, local or not.
 - When the assistant asks you something, just answer. No second wake word.
 - Say the wake word again at any time, even over an answer. It stops talking and takes the new request.
-- The screen shows a clock, the song with its cover, or what it heard and answered.
+- The screen shows a clock with the weather, the song with its cover, or what it heard and answered.
+- **Timers and alarms** by voice, with a countdown on the screen. Music waits while they ring. Tap anywhere or say "Okay Nabu" to stop.
+- **Lights and scenes** on the screen: tap the clock.
+- Announcements from your automations, such as "The washing is done".
+- The assistant has **its own volume**, so you can hear it over quiet music.
 - Music plays through Music Assistant. Say "play…", "skip", "set volume to 35%", "what song is this". Talking to it pauses the song.
-- Six sets of sounds for waking, thinking and giving up. Tap *Settings* to hear and mix them.
+- A Settings page for sounds, colours, clock, brightness, night hours and how easily it wakes.
+- **Private by design:** nothing you say is stored, unless you turn on debug mode. [What is kept, and where](docs/privacy.md).
 - On-screen buttons for back, pause and skip. The Trio's own keys set the volume.
 
-![The screen: a clock, a song, a request and its answer](docs/screen.png)
+![The screen: clock with weather and timers, a song, an answer, a timer ringing, lights, settings](docs/screen.png)
 
-*Pictures from an emulator with a made-up song and answer.*
+*Pictures from an emulator with made-up content.*
 
 ## Problems this solves
 
@@ -74,7 +79,7 @@ It says "The AI is unavailable right now" and shows it on the screen. Lights, mu
 - It always listens. There is no off button in the app, and whether the Trio's Mute key stops it is **not confirmed**. Unplug the Trio if you need to be sure.
 - Not tested: other Trio models, other firmware, Wi-Fi, and calls. This is meant as a speaker, not for calling.
 
-How it works is in [docs/how-it-works.md](docs/how-it-works.md). Problems are in [docs/troubleshooting.md](docs/troubleshooting.md).
+What is stored is in [docs/privacy.md](docs/privacy.md). How it works is in [docs/how-it-works.md](docs/how-it-works.md). Problems are in [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Licence
 

@@ -1,0 +1,7 @@
+announce:
+  fields:
+    message:
+      required: true
+      example: The washing is done.
+      selector:
+        text:

@@ -15,6 +15,7 @@ from homeassistant.components.assist_pipeline.const import (
     CONF_DEBUG_RECORDING_DIR,
     DATA_CONFIG,
 )
+from homeassistant.components.assist_pipeline.runtime import KEY_ASSIST_PIPELINE
 from homeassistant.components.conversation.chat_log import DATA_CHAT_LOGS
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Context, callback
@@ -22,6 +23,7 @@ from homeassistant.helpers.storage import Store
 
 from . import agent, sip
 from .endpoint import Endpoint
+from .link import DEVICE, PORT, Link
 from .speech import until_done
 
 DOMAIN = "trio_local"
@@ -49,6 +51,7 @@ CONFIG_SCHEMA = probatio.Schema(
                 probatio.Required("trio"): address,
                 probatio.Optional("pipeline", default="Trio Local"): str,
                 probatio.Optional("wake_word", default=False): bool,
+                probatio.Optional("weather"): str,
             }
         )),
     },
@@ -61,6 +64,12 @@ CONFIG_SCHEMA = probatio.Schema(
 MAX_HISTORY = 8000
 QUIET_SECONDS = 120
 RETRY_SECONDS = 15
+OUTPUT = {
+    tts.TextToSpeechCommonOption.PREFERRED_FORMAT: "wav",
+    tts.TextToSpeechCommonOption.PREFERRED_SAMPLE_RATE: 16000,
+    tts.TextToSpeechCommonOption.PREFERRED_SAMPLE_CHANNELS: 1,
+    tts.TextToSpeechCommonOption.PREFERRED_SAMPLE_BYTES: 2,
+}
 
 
 def history(hass, conversation_id):
@@ -128,6 +137,30 @@ async def identity(hass):
     return user.id
 
 
+def tidy(hass, pipeline, options):
+    """Home Assistant keeps the words of the last requests for its Debug page. Only do so in debug mode."""
+    link = options.get("link")
+    if link is None or not link.debug:
+        hass.data[KEY_ASSIST_PIPELINE].pipeline_debug.get(pipeline.id, {}).clear()
+
+
+async def spoken(stream):
+    """The finished speech as 16 kHz mono samples."""
+    data = bytearray()
+    async for chunk in stream.async_stream_result():
+        if len(data) + len(chunk) > 1024 * 1024:
+            raise ValueError("Reply too long")
+        data.extend(chunk)
+    with wave.open(BytesIO(data), "rb") as wav:
+        if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (
+            16000,
+            1,
+            2,
+        ):
+            raise ValueError("Unexpected audio format")
+        return wav.readframes(16000 * 32)
+
+
 async def run(hass, options, audio):
     user = await hass.auth.async_get_user(options["user_id"])
     check_user(user)
@@ -150,6 +183,11 @@ async def run(hass, options, audio):
     def event_received(event):
         nonlocal stream, follow, message, heard
         thinking.set()
+        if event.type == assist.PipelineEventType.RUN_START and event.data:
+            # Home Assistant would otherwise keep every answer as a sound file.
+            token = (event.data.get("tts_output") or {}).get("token")
+            if token and (answer := tts.async_get_stream(hass, token)):
+                answer.use_file_cache = False
         if message is None and (message := agent.failed(event, ai)):
             audio.show("reply", message)
         if event.type == assist.PipelineEventType.STT_END and event.data:
@@ -176,13 +214,6 @@ async def run(hass, options, audio):
         sample_rate=stt.AudioSampleRates.SAMPLERATE_16000,
         channel=stt.AudioChannels.CHANNEL_MONO,
     )
-    opt = tts.TextToSpeechCommonOption
-    output = {
-        opt.PREFERRED_FORMAT: "wav",
-        opt.PREFERRED_SAMPLE_RATE: 16000,
-        opt.PREFERRED_SAMPLE_CHANNELS: 1,
-        opt.PREFERRED_SAMPLE_BYTES: 2,
-    }
     common = {
         "context": Context(user_id=user.id),
         "event_callback": event_received,
@@ -194,7 +225,8 @@ async def run(hass, options, audio):
         if wake
         else assist.PipelineStage.STT,
         "end_stage": assist.PipelineStage.TTS,
-        "tts_audio_output": output,
+        "tts_audio_output": OUTPUT,
+        "device_id": DEVICE,
     }
     if ai:
         turn = assist.async_pipeline_from_audio_stream(
@@ -202,30 +234,23 @@ async def run(hass, options, audio):
         )
     else:
         turn = agent.without_ai(hass, pipeline, **common)
-    if not await agent.finished(turn, thinking):
+    try:
+        finished = await agent.finished(turn, thinking)
+    finally:
+        tidy(hass, pipeline, options)
+    if not finished:
         message = agent.AI_DOWN if heard else agent.STT_DOWN
         audio.show("reply", message)
     audio.active = False
     if message:
         follow = False
-        stream = agent.say(hass, pipeline, message, output)
+        stream = agent.say(hass, pipeline, message, OUTPUT)
     if stream is None:
         return
-    data = bytearray()
-    async for chunk in stream.async_stream_result():
-        if len(data) + len(chunk) > 1024 * 1024:
-            raise ValueError("Reply too long")
-        data.extend(chunk)
-    with wave.open(BytesIO(data), "rb") as wav:
-        if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (
-            16000,
-            1,
-            2,
-        ):
-            raise ValueError("Unexpected audio format")
-        # Counts as a turn even when someone talks over the answer.
-        options["last_turn"] = time.monotonic()
-        await audio.play(wav.readframes(16000 * 32))
+    pcm = await spoken(stream)
+    # Counts as a turn even when someone talks over the answer.
+    options["last_turn"] = time.monotonic()
+    await audio.play(pcm)
     options["last_turn"] = time.monotonic()
     audio.follow = options["answering"] = follow
 
@@ -242,7 +267,27 @@ async def start(hass, options):
         lambda: endpoint, local_addr=sip.SIGNAL
     )
 
+    options["link"] = link = Link(hass, sip.TRIO, options["user_id"], options.get("weather"))
+    try:
+        await link.start((sip.SIGNAL[0], PORT))
+    except OSError:
+        # Requests still work without the lights, weather, timers and announcements.
+        _LOGGER.exception("The Trio's screen cannot reach Home Assistant")
+
+    async def announce(call):
+        pipeline = selected(hass, options["pipeline"], options["wake_word"])
+        stream = agent.say(hass, pipeline, call.data["message"], OUTPUT)
+        await link.announce(call.data["message"], await spoken(stream))
+
+    hass.services.async_register(
+        DOMAIN,
+        "announce",
+        announce,
+        probatio.Schema({probatio.Required("message"): probatio.All(str, probatio.Length(min=1, max=500))}),
+    )
+
     async def stop(event):
+        await link.close()
         await endpoint.close()
 
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)

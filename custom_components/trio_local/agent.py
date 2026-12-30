@@ -50,13 +50,13 @@ async def available(hass, engine):
 async def without_ai(hass, pipeline, *, context, conversation_id, **options):
     """The same voice assistant, answered by Home Assistant's built-in agent."""
     pipeline = replace(pipeline, conversation_engine=conversation.HOME_ASSISTANT_AGENT)
-    stt = {key: options.pop(key) for key in ("stt_metadata", "stt_stream")}
+    turn = {key: options.pop(key) for key in ("stt_metadata", "stt_stream", "device_id")}
     with chat_session.async_get_chat_session(
         hass, conversation_id, context=None
     ) as session:
         await assist.PipelineInput(
             session=session,
-            **stt,
+            **turn,
             run=assist.PipelineRun(hass, context=context, pipeline=pipeline, **options),
         ).execute(validate=True)
 
@@ -117,5 +117,6 @@ def say(hass, pipeline, text, output):
     stream = tts.async_create_stream(
         hass, pipeline.tts_engine, pipeline.tts_language, options
     )
+    stream.use_file_cache = False
     stream.async_set_message(text)
     return stream

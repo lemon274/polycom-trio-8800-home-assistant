@@ -18,6 +18,23 @@ final class Screen {
     /** Volume from 0 to 100, and when it last changed (elapsedRealtime). */
     static volatile int volume;
     static volatile long volumeAt=-9999;
+    /** It was the assistant's volume that changed, not the music's. */
+    static volatile boolean volumeVoice;
+    /** Connected to Home Assistant, outside of a request. */
+    static volatile boolean linked;
+    static volatile Weather weather;
+    static volatile Button[] buttons={};
+    static volatile Timer[] timers={};
+    /** The name of the timer that rings right now, or null. */
+    static volatile String ringing;
+    static final class Weather { String sky;Integer now,high,low; }
+    static final class Button { String id,name,room;volatile boolean on;boolean off; }
+    static final class Timer {
+        String id,name;
+        long end,left;        // milliseconds: end is an elapsedRealtime, left counts only while paused
+        boolean paused,alarm,orphan;
+        long left(){return paused?left:Math.max(0,end-android.os.SystemClock.elapsedRealtime());}
+    }
     static final int BACK=0,PAUSE=1,NEXT=2;
     /** Takes button presses. Null while nothing can act on them. */
     interface Remote { void press(int button); }

@@ -1,0 +1,14 @@
+{
+  "services": {
+    "announce": {
+      "name": "Announce",
+      "description": "Says a message on the Trio and shows it on the screen.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "What to say."
+        }
+      }
+    }
+  }
+}

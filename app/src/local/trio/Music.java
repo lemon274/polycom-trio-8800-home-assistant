@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Network player for Music Assistant (SlimProto, plain PCM). Talks only to the Home Assistant host. */
 final class Music implements Screen.Remote {
-    private static final String HOST=Config.HOME_ASSISTANT;
+    static final String HOST=Config.HOME_ASSISTANT;
     private static final int PORT=3483,LIMIT=3<<20,PIECE=8192;
     /** One song: what has arrived, and what has been handed to the speaker. */
     private static final class Song{
@@ -25,6 +25,8 @@ final class Music implements Screen.Remote {
     private volatile boolean on=true;
     private boolean running,go;          // running: not paused. go: server released the stream body.
     private boolean held;                // held: silent while someone is talking to the Trio.
+    /** The quietest an alarm rings. */
+    private static final int ALARM=40;
     private boolean mute;                // Volume 0 in Music Assistant silences music only, never the spoken answers.
     private final AudioManager manager;private final SharedPreferences saved;
     private int shared=-1;               // The volume the Trio and Music Assistant agree on. -1: not told yet.
@@ -46,7 +48,7 @@ final class Music implements Screen.Remote {
         log("volume "+level()+" of 100");
     }
     private int most(){return Math.max(1,manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));}
-    /** The Trio's own volume, for music and answers alike. The volume keys change it too. */
+    /** The Trio's own volume. The volume keys change it too. */
     private int level(){return Math.round(manager.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/most());}
     private void level(int v){manager.setStreamVolume(AudioManager.STREAM_MUSIC,Math.round(Math.max(1,Math.min(100,v))*most()/100f),0);}
     /** What Music Assistant sends for each volume, the same sum as in its player library. */
@@ -66,18 +68,24 @@ final class Music implements Screen.Remote {
             mute=gain<=0;volume();
             // Right after connecting it repeats an old value. The Trio knows better.
             if(mute||shared<0||gainOf(shared)==gain)return;
-            level(levelOf(gain));shared=level();
+            // Asked for by voice, so the assistant is still talking: it applies when the music is back.
+            if(before>=0)shared=before=levelOf(gain);
+            else{level(levelOf(gain));shared=level();}
         }
         volumeMoved(shared);log("volume "+shared+" from Music Assistant");
     }
     private void volumeMoved(int v){
-        Screen.volume=v;Screen.volumeAt=SystemClock.elapsedRealtime();
+        Screen.volume=v;Screen.volumeVoice=false;Screen.volumeAt=SystemClock.elapsedRealtime();
         saved.edit().putInt("volume",v).apply();
     }
     /** The Trio's own keys change its volume, so tell Music Assistant. */
     private void share(){
-        int now=level();boolean moved;
+        int now;boolean moved;
         synchronized(lock){
+            if(before>=0){keys();return;}
+            now=level();
+            // The Trio needs a moment to go back to the music's volume. That is not a key press.
+            if(now!=shared&&SystemClock.elapsedRealtime()<settled)return;
             if(shared<0&&SystemClock.elapsedRealtime()<tellAt)return;
             moved=now!=shared;if(!moved)return;
             if(shared>=0)mute=false;
@@ -123,15 +131,55 @@ final class Music implements Screen.Remote {
     }
 
     void start(){
-        Screen.remote=this;
+        Screen.remote=this;current=this;
         new Thread(new Runnable(){public void run(){buttons();}},"TrioMusicKeys").start();
         new Thread(new Runnable(){public void run(){control();}},"TrioMusicLink").start();
         new Thread(new Runnable(){public void run(){speaker();}},"TrioMusicOut").start();
         new Thread(new Runnable(){public void run(){details();}},"TrioMusicInfo").start();
     }
-    void close(){if(Screen.remote==this)Screen.remote=null;on=false;synchronized(lock){drop();shut(link);lock.notifyAll();}}
+    void close(){hold(~0,false);if(current==this)current=null;if(Screen.remote==this)Screen.remote=null;on=false;synchronized(lock){drop();shut(link);lock.notifyAll();}}
     /** Freezes the music while someone is talking to the Trio. It carries on afterwards unless told to stop. */
-    void hold(boolean yes){synchronized(lock){held=yes;if(yes&&out!=null)try{out.pause();}catch(IllegalStateException ignored){}lock.notifyAll();}}
+    void hold(int who,boolean yes){
+        synchronized(lock){
+            holders=yes?holders|who:holders&~who;held=holders!=0;
+            if(held&&out!=null)try{out.pause();}catch(IllegalStateException ignored){}
+            balance();lock.notifyAll();
+        }
+    }
+    static final int VOICE=1,RING=2,SAY=4,TRY=8;
+    /** The one that is running, for the Settings page. */
+    static volatile Music current;
+    private int holders;
+    /** The assistant has its own volume. The music's is kept here meanwhile, or -1. */
+    private int before=-1,lifted;private long settled;
+    /** Call with the lock held, after the music went quiet and before it carries on. */
+    private void balance(){
+        if(holders==0){
+            if(before<0)return;
+            keys();level(before);before=-1;settled=SystemClock.elapsedRealtime()+700;return;
+        }
+        if(before<0)before=level();else keys();
+        // An alarm must be heard, however low the voice is.
+        level((holders&RING)!=0?Math.max(ALARM,Look.voice()):Look.voice());lifted=level();
+    }
+    /** Changes the assistant's volume by voice: the answer is already spoken at the new one. */
+    void voice(int v){
+        synchronized(lock){
+            if(before>=0)keys();
+            Look.voice(saved,Math.max(5,Math.min(100,v)));
+            if(before>=0&&(holders&RING)==0){level(Look.voice());lifted=level();}
+            Screen.volume=Look.voice();Screen.volumeVoice=true;Screen.volumeAt=SystemClock.elapsedRealtime();log("voice volume "+Look.voice());
+        }
+    }
+    /** The volume keys, pressed while the assistant is talking, change the assistant's volume. Lock held. */
+    private void keys(){
+        int now=level();
+        if(now==lifted)return;
+        lifted=now;
+        if((holders&RING)!=0)return;
+        Look.voice(saved,now);
+        Screen.volume=now;Screen.volumeVoice=true;Screen.volumeAt=SystemClock.elapsedRealtime();log("voice volume "+now);
+    }
     boolean active(){synchronized(lock){return running&&playing!=null;}}
 
     private static void shut(Socket s){if(s!=null)try{s.close();}catch(IOException ignored){}}

@@ -67,6 +67,7 @@ class Brain(conversation.ConversationEntity):
     fail = None
 
     async def _async_handle_message(self, user_input, chat_log):
+        self.asked = user_input.text
         if self.fail == "hang":
             await asyncio.sleep(60)
         if self.fail:
@@ -78,7 +79,9 @@ class Brain(conversation.ConversationEntity):
         )
 
 
-class Tests(unittest.IsolatedAsyncioTestCase):
+class Home(unittest.IsolatedAsyncioTestCase):
+    """A real, empty Home Assistant with made-up ears, voice and AI."""
+
     async def asyncSetUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.hass = hass = HomeAssistant(folder)
@@ -130,6 +133,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(spoken, [len(x) for x in shown])
         return shown
 
+
+class Tests(Home):
     async def test_answers(self):
         self.assertEqual(await self.ask("why is the sky blue"), ["I am the AI"])
 

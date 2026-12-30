@@ -19,6 +19,8 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
     private AudioTrack player;
     private Sounds sounds;
     private Music music;
+    private Link link;
+    private Alarm alarm;
     private final short[] buffer=new short[960];
     private int ratio;
     private PowerManager.WakeLock lock;
@@ -73,6 +75,8 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
                 finally{
                     releasePlayer();deaf();forget();end();
                     if(sounds!=null)sounds.stop();
+                    if(link!=null){link.close();link=null;}
+                    if(alarm!=null){alarm.close();alarm=null;}
                     if(music!=null){music.close();music=null;}
                     Screen.phase=Screen.IDLE;
                 }
@@ -186,20 +190,26 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
         if(e.error!=null){log("ears: "+e.error);end();}
         return e;
     }
-    private void forget(){if(detector!=null){detector.close();detector=null;}}
+    private void forget(){nearest[0]=nearest[1]=0;if(detector!=null){detector.close();detector=null;}}
     private void woken(Detector d){
-        music.hold(true);
+        music.hold(Music.VOICE,true);link.hush();
         Screen.heard=Screen.reply="";Screen.phase=Screen.LISTENING;
         // The Trio cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
         sounds.play(Sounds.WAKE);wakes++;
         log("WAKE "+wakes+" "+d.reason+" "+d.peak*100/1275+"% check="+(int)((d.reason.equals("okay")?d.okayPeak:d.checkPeak)*100)+"%");
     }
+    /** Outside debug mode only a near miss is worth a line: a new best score of at least half. */
+    private final int[] nearest=new int[2];
+    private int near(int which){return Math.max(nearest[which],637);}
     private void listen()throws IOException{
         while(running&&NetworkInterface.getByInetAddress(InetAddress.getByName(Config.TRIO))==null){
             Screen.problem="Waiting for the network";SystemClock.sleep(2000);
         }
         sounds=new Sounds(this);
+        Look.load(this);
         music=new Music(this);music.start();
+        link=new Link(this,music,new Sounds(this),Music.HOST,Link.PORT);link.start();
+        alarm=new Alarm(this,music);alarm.start();
         short[] frame=new short[320];
         int frames=0;
         Detector probe=new Detector(this);
@@ -214,7 +224,7 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
                     read(frame);
                     boolean wake=detector.accept(frame,0)||detector.accept(frame,160);
                     measure(frame);
-                    if(++frames>=100){log(shape()+" score="+detector.peak*100/1275+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"/"+(int)(detector.okayPeak*100)+"%"+(music.active()?" with music":""));frames=0;}
+                    if(++frames>=100){String shape=shape();boolean near=detector.peak>near(0)||detector.heyPeak>near(1);if(near||Look.debug())log(shape+" score="+detector.peak*100/1275+"% hey="+detector.heyPeak*100/1275+"% check="+(int)(detector.checkPeak*100)+"/"+(int)(detector.okayPeak*100)+"%"+(music.active()?" with music":""));if(near){nearest[0]=detector.peak;nearest[1]=detector.heyPeak;}frames=0;}
                     if(wake)break;
                 }
             }catch(IOException e){
@@ -224,6 +234,8 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
                 continue;
             }finally{java.util.Arrays.fill(frame,(short)0);}
             if(!running)return;
+            // While it rings, the wake phrase alone means "stop".
+            if(Alarm.silence()){log("WAKE stops the alarm");forget();continue;}
             woken(detector);
             forget();
             respond();
@@ -231,7 +243,7 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
     }
     /** The mic stays open throughout, so words said straight after the wake phrase are kept. */
     private void respond(){
-        boolean clean=false;
+        boolean clean=false,gaveUp=false;
         try{
             boolean more=false;
             for(int turn=1;turn<=8&&running;turn++){
@@ -245,7 +257,7 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
                 log("voice turn "+turn+" finished, question="+more+" interrupted="+again+" levels="+call.levels);
                 if(!running)break;
                 if(again){woken(e.detector);more=false;turn=0;continue;}
-                if(!call.replied){sounds.play(Sounds.NONE);break;}
+                if(!call.replied){gaveUp=true;sounds.play(Sounds.NONE);break;}
                 if(!more)break;
                 // Close the mic for the chime, so it cannot be mistaken for an answer.
                 forget();end();
@@ -255,14 +267,16 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
             }
             clean=true;
         }catch(java.net.SocketException e){
-            if(running){log("call: "+e);sounds.play(Sounds.NONE);Screen.heard="";Screen.reply="I can’t reach Home Assistant.";}
+            if(running){log("call: "+e);gaveUp=true;sounds.play(Sounds.NONE);Screen.heard="";Screen.reply="I can’t reach Home Assistant.";}
         }catch(IOException e){
-            if(running){log("call: "+e);sounds.play(Sounds.NONE);Screen.heard="";Screen.reply=e.getMessage()+".";}
+            if(running){log("call: "+e);gaveUp=true;sounds.play(Sounds.NONE);Screen.heard="";Screen.reply=e.getMessage()+".";}
         }finally{
             releasePlayer();deaf();
             if(!clean){forget();end();}
             if(!running)sounds.stop();
-            music.hold(false);rest();
+            // The volume goes back to the music's, so let the last sound out first. The mic keeps its own queue meanwhile.
+            if(running)SystemClock.sleep(gaveUp?Sounds.millis(Sounds.NONE)+80:120);
+            music.hold(Music.VOICE,false);rest();
         }
         if(!clean&&running)SystemClock.sleep(600);
     }

@@ -10,12 +10,13 @@ import java.io.ByteArrayOutputStream;
  * On-device wake word. No file writes or network access.
  * Two models listen together. "nabu" is strict and trained on Okay Nabu. "hey" is trained on Hey Nabu, but also
  * knows Okay Nabu, and mistakes "hey man" for it, so {@link Check} has to agree that it ended in "Nabu". Wakes when:
- *  - nabu is at least 90% sure, or
+ *  - nabu is at least 90% sure (the Settings page can move these limits), or
  *  - hey is sure and Check agrees.
  */
 final class Detector implements Closeable {
-    private static final int SURE=1148,HEY=1237;
-    static float AGREE=.85f, DENY=.3f;
+    /** Limits for: wakes less easily, normally, more easily. Of 1275. */
+    private static final int[] SURES={1211,1148,1109},HEYS={1237,1237,1199};
+    private static final float[] AGREES={.9f,.85f,.75f},DENIES={.5f,.3f,.3f};
     private long network, hey, state;
     private final byte[] features = new byte[40];
     private final byte[] input = new byte[120];
@@ -71,7 +72,7 @@ final class Detector implements Closeable {
             scores[index]=value;
             index=(index+1)%scores.length;
             peak=Math.max(peak,sum);
-            okayed=sum>=SURE&&okayed();
+            okayed=sum>=SURES[Look.WAKES.at]&&okayed();
         }
         if(okayed) reason="okay";
         else if(agreed) reason="hey";
@@ -84,7 +85,7 @@ final class Detector implements Closeable {
         if(check==null) return true;
         float score=check.score();
         okayPeak=Math.max(okayPeak,score);
-        return score>=DENY;
+        return score>=DENIES[Look.WAKES.at];
     }
 
     private void hey() {
@@ -98,12 +99,12 @@ final class Detector implements Closeable {
         heyScores[heyIndex]=value;
         heyIndex=(heyIndex+1)%n;
         heyPeak=Math.max(heyPeak,heySum);
-        if(heySum<HEY) { opinions[0]=opinions[1]=opinions[2]=0; agreed=false; return; }
+        if(heySum<HEYS[Look.WAKES.at]) { opinions[0]=opinions[1]=opinions[2]=0; agreed=false; return; }
         opinions[opinion]=check.score();
         opinion=(opinion+1)%3;
         float average=(opinions[0]+opinions[1]+opinions[2])/3;
         checkPeak=Math.max(checkPeak,average);
-        agreed=average>=AGREE;
+        agreed=average>=AGREES[Look.WAKES.at];
     }
 
     /** Milliseconds one opinion takes on this Trio. Must stay under 20. */
