@@ -12,7 +12,7 @@ work="$APP/out/work"
 rm -rf "$work"
 mkdir -p "$work"/{archive/lib/armeabi-v7a,classes,gen/local/trio,assets/licenses} "$ROOT/keys"
 python3 "$ROOT/tools/settings.py" java > "$work/gen/local/trio/Config.java"
-python3 sounds/make.py "$work/assets"
+python3 sounds/make.py "$work/assets/sounds" >/dev/null
 cp "$TOOLS"/wake/*.tflite models/check.bin "$work/assets/"
 cp "$TOOLS"/licenses/* "$work/assets/licenses/"
 cp out/apk/lib/armeabi-v7a/libtrio.so "$work/archive/lib/armeabi-v7a/"

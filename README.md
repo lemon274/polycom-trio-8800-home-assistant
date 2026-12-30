@@ -9,6 +9,7 @@ Turns a Polycom Trio 8800 conference speaker, now sold under the name Poly, into
 - Say the wake word again at any time, even over an answer. It stops talking and takes the new request.
 - The screen shows a clock, the song with its cover, or what it heard and answered.
 - Music plays through Music Assistant. Say "play…", "skip", "set volume to 35%", "what song is this". Talking to it pauses the song.
+- Six sets of sounds for waking, thinking and giving up. Tap *Settings* to hear and mix them.
 - On-screen buttons for back, pause and skip. The Trio's own keys set the volume.
 
 ![The screen: a clock, a song, a request and its answer](docs/screen.png)

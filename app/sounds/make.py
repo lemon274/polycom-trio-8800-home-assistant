@@ -1,9 +1,11 @@
-"""Trio sounds, synthesised here. usage: make.py <folder>
-Writes 16 kHz mono raw PCM for the app. Add --wav for copies you can listen to."""
-import math,struct,sys,wave
+"""Makes every sound the app can play, as 24 kHz mono raw PCM. usage: make.py <folder>
+"classic" is synthesised here. The other sets are the recordings in sets/, named <set>-<kind>.wav.
+To add a set, put three wav files (24 kHz, mono, 16 bit) there and its name in SETS in Sounds.java."""
+import array,math,sys,wave
 from pathlib import Path
+R=24000
+HERE=Path(__file__).resolve().parent
 OUT=Path(sys.argv[1])
-R=16000
 def note(f,length,decay,amp,delay=0):
     out=[0.0]*int(delay*R)
     for i in range(int(length*R)):
@@ -17,14 +19,27 @@ def mix(total,*notes):
     return x
 S={
  "wake":mix(.24,note(880,.12,.07,.30),note(1318.5,.16,.07,.34,.08)),
- "think":mix(1.3,note(523.25,.35,.11,.13),note(659.25,.35,.11,.11,.16),note(783.99,.35,.11,.09,.32)),
- "none":mix(.42,note(587.33,.2,.09,.24),note(440,.27,.10,.24,.14)),
+ "thinking":mix(1.3,note(523.25,.35,.11,.13),note(659.25,.35,.11,.11,.16),note(783.99,.35,.11,.09,.32)),
+ "gave-up":mix(.42,note(587.33,.2,.09,.24),note(440,.27,.10,.24,.14)),
 }
-# Peak loudness of each sound, 0 to 1. Change these to make them louder or softer.
-PEAK={"wake":.95,"think":.45,"none":.8}
-for k,x in S.items():
-    top=max(map(abs,x)); x=[v*PEAK[k]/top for v in x]
-    p=b"".join(struct.pack("<h",int(max(-1,min(1,v))*32767)) for v in x)
-    (OUT/f"{k}.pcm").write_bytes(p)
-    if "--wav" in sys.argv:
-     with wave.open(str(OUT/f"{k}.wav"),"wb") as w: w.setnchannels(1);w.setsampwidth(2);w.setframerate(R);w.writeframes(p)
+# Peak loudness of the classic sounds, 0 to 1. The other sets are made equally loud.
+PEAK={"wake":.95,"thinking":.45,"gave-up":.8}
+def loudness(x):
+    """Of the loudest tenth of a second."""
+    n=R//10;total=best=sum(v*v for v in x[:n])
+    for i in range(n,len(x)):total+=x[i]*x[i]-x[i-n]*x[i-n];best=max(best,total)
+    return math.sqrt(best/n)
+def write(name,x):
+    (OUT/f"{name}.pcm").write_bytes(array.array("h",[int(max(-1,min(1,v))*32767) for v in x]).tobytes())
+    print(f"{name:18} {len(x)/R:.2f} s  peak {max(map(abs,x)):.2f}  loudness {loudness(x):.3f}")
+OUT.mkdir(parents=True,exist_ok=True)
+want={}
+for kind,x in S.items():
+    top=max(map(abs,x));x=[v*PEAK[kind]/top for v in x];want[kind]=loudness(x);write("classic-"+kind,x)
+for f in sorted((HERE/"sets").glob("*.wav")):
+    with wave.open(str(f)) as w:
+        if (w.getframerate(),w.getnchannels(),w.getsampwidth())!=(R,1,2):raise SystemExit(f"{f.name} must be 24 kHz, mono, 16 bit")
+        x=[v/32768 for v in array.array("h",w.readframes(w.getnframes()))]
+    kind=next((k for k in S if f.stem.endswith("-"+k)),None)
+    if not kind:raise SystemExit(f"{f.name}: the name must end in -wake, -thinking or -gave-up")
+    gain=min(want[kind]/loudness(x),.95/max(map(abs,x)));write(f.stem,[v*gain for v in x])

@@ -159,7 +159,7 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
             offset+=n;written+=n;
         }
     }
-    public void thinking(){Screen.phase=Screen.THINKING;sounds.play(sounds.think,true);}
+    public void thinking(){Screen.phase=Screen.THINKING;sounds.play(Sounds.THINK,-1);}
     private int written;
     private void releasePlayer(){
         if(player!=null){
@@ -191,7 +191,7 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
         music.hold(true);
         Screen.heard=Screen.reply="";Screen.phase=Screen.LISTENING;
         // The Trio cancels this from its own mic (level 10 against 150 for speech), so talking over it is fine.
-        sounds.play(sounds.wake,false);wakes++;
+        sounds.play(Sounds.WAKE);wakes++;
         log("WAKE "+wakes+" "+d.reason+" "+d.peak*100/1275+"% check="+(int)((d.reason.equals("okay")?d.okayPeak:d.checkPeak)*100)+"%");
     }
     private void listen()throws IOException{
@@ -245,19 +245,19 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
                 log("voice turn "+turn+" finished, question="+more+" interrupted="+again+" levels="+call.levels);
                 if(!running)break;
                 if(again){woken(e.detector);more=false;turn=0;continue;}
-                if(!call.replied){sounds.play(sounds.none,false);break;}
+                if(!call.replied){sounds.play(Sounds.NONE);break;}
                 if(!more)break;
                 // Close the mic for the chime, so it cannot be mistaken for an answer.
                 forget();end();
                 Screen.heard="";Screen.phase=Screen.LISTENING;
-                sounds.play(sounds.wake,false);SystemClock.sleep(260);
+                sounds.play(Sounds.WAKE);SystemClock.sleep(Sounds.millis(Sounds.WAKE)+20);
                 open();
             }
             clean=true;
         }catch(java.net.SocketException e){
-            if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply="I can’t reach Home Assistant.";}
+            if(running){log("call: "+e);sounds.play(Sounds.NONE);Screen.heard="";Screen.reply="I can’t reach Home Assistant.";}
         }catch(IOException e){
-            if(running){log("call: "+e);sounds.play(sounds.none,false);Screen.heard="";Screen.reply=e.getMessage()+".";}
+            if(running){log("call: "+e);sounds.play(Sounds.NONE);Screen.heard="";Screen.reply=e.getMessage()+".";}
         }finally{
             releasePlayer();deaf();
             if(!clean){forget();end();}

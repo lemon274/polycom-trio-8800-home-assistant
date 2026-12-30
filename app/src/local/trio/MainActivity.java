@@ -15,6 +15,7 @@ public final class MainActivity extends Activity {
     /** On screen right now. */
     static volatile boolean shown;
     private Face face;
+    private Options options;
     private String drawn="";
     private long lively;
     private float light=-2;
@@ -23,7 +24,10 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         face=new Face(this,ZONE);
-        setContentView(face);
+        options=new Options(this,new Runnable(){public void run(){poly();}});
+        android.widget.FrameLayout both=new android.widget.FrameLayout(this);
+        both.addView(face);both.addView(options);
+        setContentView(both);
         face.setOnTouchListener(new View.OnTouchListener(){public boolean onTouch(View v,MotionEvent e){
             boolean down=e.getAction()==MotionEvent.ACTION_DOWN,up=e.getAction()==MotionEvent.ACTION_UP;
             // On a dark screen the first touch only lights it up.
@@ -38,14 +42,19 @@ public final class MainActivity extends Activity {
                 boolean used=pressing;
                 pressing=false;face.press(-1);
                 if(used||!up)return true;
-                if(face.settingsAt(e.getX(),e.getY()))settings();
+                if(face.settingsAt(e.getX(),e.getY()))options.show();
                 else if(Screen.phase==Screen.IDLE&&Screen.until!=0)Screen.until=1; // Seen the answer: back to the song or the clock.
             }
             return true;
         }});
     }
     private boolean pressing,waking;
-    private void settings(){
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(options.open())lively=SystemClock.elapsedRealtime();
+        return super.dispatchTouchEvent(e);
+    }
+    @Override public void onBackPressed(){if(options.open())options.close();else super.onBackPressed();}
+    private void poly(){
         try{
             Intent launch=getPackageManager().getLaunchIntentForPackage("polycom.home.spipgui");
             if(launch!=null){Listener.keepOpen(this,false);startActivity(launch);return;}
@@ -70,6 +79,8 @@ public final class MainActivity extends Activity {
     }
     private final Runnable update=new Runnable(){public void run(){
         if(!Face.talking()&&Screen.until!=0){Screen.until=0;Screen.heard=Screen.reply="";}
+        // A request, or nobody touching it for a while, brings the normal screen back.
+        if(options.open()&&(Face.talking()||SystemClock.elapsedRealtime()-lively>=BRIGHT_MS))options.close();
         String key=face.key();
         if(!key.equals(drawn)){drawn=key;face.invalidate();}
         dim();
@@ -83,5 +94,5 @@ public final class MainActivity extends Activity {
         startService(new Intent(this,Listener.class));
         face.removeCallbacks(update);update.run();
     }
-    protected void onPause(){shown=false;face.removeCallbacks(update);super.onPause();}
+    protected void onPause(){shown=false;options.close();face.removeCallbacks(update);super.onPause();}
 }

@@ -10,8 +10,8 @@ import java.util.*;
 
 /** Draws the whole screen: a clock, or the song, or the conversation. */
 final class Face extends View {
-    private static final int BG=0xff0c1c24,WHITE=0xfff0faf9,MINT=0xff72ebc5,SUB=0xffadbfca,AMBER=0xffffc46b;
-    private static final Typeface THIN=Typeface.create("sans-serif-thin",Typeface.NORMAL),LIGHT=Typeface.create("sans-serif-light",Typeface.NORMAL);
+    static final int BG=0xff0c1c24,WHITE=0xfff0faf9,MINT=0xff72ebc5,SUB=0xffadbfca,AMBER=0xffffc46b;
+    static final Typeface THIN=Typeface.create("sans-serif-thin",Typeface.NORMAL),LIGHT=Typeface.create("sans-serif-light",Typeface.NORMAL);
     private final TextPaint pen=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final RectF box=new RectF();
     private final SimpleDateFormat time,half,date;

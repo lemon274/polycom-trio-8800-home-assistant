@@ -1,5 +1,12 @@
 # Changes
 
+## 0.10.0
+
+**Update the app** (`./update.sh`). The Home Assistant part has not changed.
+
+- Choose the sounds: tap *Settings* on the Trio. There are six sets, and you can mix them or turn one off. Tapping a set plays it.
+- Poly's own screen is now behind *Poly settings* on that page.
+
 ## 0.9.0
 
 **Update both parts:** the app (`./update.sh`) and the Home Assistant part.

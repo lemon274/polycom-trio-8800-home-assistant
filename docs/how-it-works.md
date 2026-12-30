@@ -35,6 +35,8 @@ Measured with computer-generated voices: of 1,400 clips from deep to very high v
 
 **The screen** (`Face.java`, state in `Screen.java`). A clock when idle, dimmed after a minute and very dim from 22:00 to 07:00. A song shows its title, cover and progress, which the Trio asks Music Assistant for (TCP 9000, picture from 8097). During a request, Home Assistant sends the words it understood and the answer as SIP `MESSAGE`s inside the call. They are never logged or stored on the Trio.
 
+**Sounds** (`Sounds.java`, `Options.java`). `app/sounds/make.py` makes the classic set and brings the others in `app/sounds/sets/` to the same loudness. To add a set, put its three wav files there and its name in `Sounds.java`.
+
 **Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Talking to the Trio freezes the song and it carries on afterwards, unless you said stop.
 
 **Volume.** There is one volume: the Trio's own. The app turns volume changes from Music Assistant into the Trio's volume, and tells Music Assistant (TCP 9000) when the Trio's keys change it. Volume 0 silences only the music, so spoken answers are still heard. The app remembers the volume, because the Trio goes back to 5 of 100 when it restarts.
