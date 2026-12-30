@@ -16,7 +16,6 @@ final class Sounds {
         new Choice("classic","The original"),
         new Choice("bamboo","Hollow wood taps"),
         new Choice("tide","Water bubbles"),
-        new Choice("finch","Bird whistles"),
         new Choice("velvet","Soft piano"),
         new Choice("orbit","Synth swells"),
         new Choice("droplet","Soft and round"),
@@ -28,8 +27,8 @@ final class Sounds {
     static final Choice[] ALARMS={
         new Choice("velvet","Gentle morning piano"),
         new Choice("tide","Rolling handpan"),
-        new Choice("finch","Morning birdsong"),
-        new Choice("harp","Cascading strings"),
+        new Choice("dawn","Warm electric piano"),
+        new Choice("relay","Quick mallet chimes"),
         new Choice("sunny","Bright ukulele"),
         new Choice("orbit","Shimmering synth"),
         new Choice("bamboo","Lively marimba"),
