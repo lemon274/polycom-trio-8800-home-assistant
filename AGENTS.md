@@ -11,7 +11,7 @@ You are setting up, updating or fixing a Polycom Trio 8800 (also called Poly Tri
 - **Wrong password:** stop after one failed sign-in to the Trio. It locks its web page after a few.
 - **Never commit** `config.env`, `keys/` or `.trio-cert`. They are in `.gitignore`.
 - **Never** upload the app to the Trio's firmware update page, and never set `apps.android.primaryApp` to `Custom`. That makes the screen loop and does not open the app.
-- **Leave the Trio's other settings alone.** This project changes only the app settings listed in `tools/trio.py`.
+- **Leave the Trio's other settings alone.** This project changes only the settings listed in `tools/trio.py`: the ones for the app, and Poly's NoiseBlock, which it turns off.
 
 ## Ask for these first
 

@@ -12,8 +12,8 @@ Turns a Polycom Trio 8800 conference speaker, now sold under the name Poly, into
 - **Lights and scenes** on the screen: tap the clock.
 - Announcements from your automations, such as "The washing is done".
 - The assistant has **its own volume**, so you can hear it over quiet music.
-- Music plays through Music Assistant. Say "play…", "skip", "set volume to 35%", "what song is this". Talking to it pauses the song.
-- A Settings page for sounds, colours, clock, brightness, night hours and how easily it wakes.
+- Music plays through Music Assistant. Say "play…", "skip", "like this song", "set volume to 35%", "what song is this". Talking to it pauses the song.
+- A Settings page for sounds (10 sets for the assistant, 16 alarms), colours, clock, brightness, night hours and how easily it wakes.
 - **Private by design:** nothing you say is stored, unless you turn on debug mode. [What is kept, and where](docs/privacy.md).
 - On-screen buttons for back, pause and skip. The Trio's own keys set the volume.
 
@@ -29,6 +29,7 @@ You may be here because you searched for one of these on a Polycom Trio 8800:
 - Using the Trio as a **Home Assistant** voice satellite, or as a **Music Assistant** speaker, over Ethernet instead of Bluetooth.
 - **Installing your own Android app (APK)** on it with Poly's own UC Software settings. The custom app setting does nothing until `apps.android.appSwitcher.enabled` is `1`.
 - The screen **looping** after setting `apps.android.primaryApp` to `Custom`.
+- The wake word only reacting to **loud or deep voices**. Poly's NoiseBlock cuts off the start of the phrase, so this project turns it off.
 - Android always reporting the **microphone as muted**, although it works.
 - The Trio's screen turning **sideways** after opening an app.
 
@@ -72,7 +73,7 @@ It says "The AI is unavailable right now" and shows it on the screen. Lights, mu
 
 ## Good to know
 
-- This is a hobby project, not a Poly or Home Assistant product. It puts your own app on the Trio using settings the Trio already has. Those settings can be undone with `tools/trio.py undo`.
+- This is a hobby project, not a Poly or Home Assistant product. It puts your own app on the Trio using settings the Trio already has. It also turns off Poly's NoiseBlock, so other people on a call would hear more background noise. `tools/trio.py undo` puts both back.
 - Audio and the words on the screen travel between the Trio and Home Assistant **without encryption**. Use it on a home network you trust, and never open its ports to the internet.
 - Phrases like "hey man" are filtered out, but something that sounds very close to "Nabu" can still wake it now and then. For "Okay Nabu" only, set `WITH_HEY_NABU=0`.
 - This is a tidied copy of a setup that is in use on a real Trio. The addresses and names were moved into settings afterwards: the app builds from scratch and the tests pass, but this exact copy has not been through a first install on a fresh Trio.

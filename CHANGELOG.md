@@ -1,5 +1,14 @@
 # Changes
 
+## 0.12.0
+
+**Update the app** (`./update.sh`). If you use the music commands, run `make.py` and send both automations again (step 8). The Home Assistant part has not changed.
+
+- **Hears "Okay Nabu" much better**, above all from higher and quieter voices. Poly's NoiseBlock was muting the microphone until the Trio was sure someone was speaking, which cut off the start of the phrase. Installing the app now turns NoiseBlock off. `tools/trio.py undo` turns it back on.
+- **"Like this song"** adds the song to your liked songs in the music service.
+- **More sounds:** four new sets for the assistant (Bamboo, Tide, Velvet, Orbit) and ten alarms made to repeat, spread over a few pages.
+- **Fixed:** now and then a song stayed silent after an answer or announcement.
+
 ## 0.11.1
 
 **Update the app** (`./update.sh`). The Home Assistant part has not changed.

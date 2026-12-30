@@ -10,15 +10,18 @@ import java.io.ByteArrayOutputStream;
  * On-device wake word. No file writes or network access.
  * Two models listen together. "nabu" is strict and trained on Okay Nabu. "hey" is trained on Hey Nabu, but also
  * knows Okay Nabu, and mistakes "hey man" for it, so {@link Check} has to agree that it ended in "Nabu". Wakes when:
- *  - nabu is at least 90% sure (the Settings page can move these limits), or
- *  - hey is sure and Check agrees.
+ *  - nabu is at least 60% sure and Check does not object, or
+ *  - hey is at least 80% sure and Check agrees.
+ * The Settings page can move these limits.
  */
 final class Detector implements Closeable {
     /** Limits for: wakes less easily, normally, more easily. Of 1275. */
-    private static final int[] SURES={1211,1148,1109},HEYS={1237,1237,1199};
-    private static final float[] AGREES={.9f,.85f,.75f},DENIES={.5f,.3f,.3f};
+    private static final int[] SURES={1109,765,574},HEYS={1199,1020,829};
+    private static final float[] AGREES={.85f,.75f,.65f},DENIES={.5f,.55f,.5f};
     private long network, hey, state;
     private final byte[] features = new byte[40];
+    private final short[] noisy = new short[160];
+    private int seed=0x2545f491;
     private final byte[] input = new byte[120];
     private final int[] scores = new int[5];
     // Hey Nabu takes two feature rows per step, Okay Nabu three.
@@ -59,7 +62,9 @@ final class Detector implements Closeable {
     }
 
     boolean accept(short[] samples, int pos) throws IOException {
-        int status=Native.features(state,samples,pos,features);
+        // Digital silence between words, as the Trio's mic gives, confuses models trained in real rooms.
+        for(int i=0;i<160;i++) { seed^=seed<<13; seed^=seed>>>17; seed^=seed<<5; noisy[i]=(short)Math.max(-32768,Math.min(32767,samples[pos+i]+(seed>>>8)%209-104)); }
+        int status=Native.features(state,noisy,0,features);
         if(status<0) throw new IOException("Invalid microphone frame");
         if(status==0) return false;
         hey();

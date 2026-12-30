@@ -5,7 +5,7 @@
   trio.py check            sign in, show firmware and app settings
   trio.py install          serve app/out/TrioLocal.apk to the Trio and tell it to install
   trio.py log [regex]      show the app's lines from the Trio's log
-  trio.py undo             remove the app settings again
+  trio.py undo             put the Trio's settings back
 
 The administrator password is read from the file named in TRIO_PASSWORD_FILE,
 or asked for. It is never printed, stored or put on a command line.
@@ -31,6 +31,9 @@ APP = {
     "apps.android.common.app.2.package": "local.trio",
     # Without this one the Trio never downloads the app.
     "apps.android.appSwitcher.enabled": "1",
+    # NoiseBlock mutes the microphone until the Trio is sure someone is speaking. That cuts the start
+    # off "Okay Nabu", most of all for higher and quieter voices.
+    "voice.ns.hf.block": "0",
 }
 UNDO = {
     "apps.android.Custom.friendlyName": "Custom",
@@ -42,6 +45,7 @@ UNDO = {
     "apps.android.common.app.2.name": "",
     "apps.android.common.app.2.package": "",
     "apps.android.appSwitcher.enabled": "0",
+    "voice.ns.hf.block": "1",
 }
 
 
@@ -199,7 +203,7 @@ if __name__ == "__main__":
         trio = Trio()
         page = trio.request("GET", "/home.htm")[1].decode("utf8", "replace")
         print("Signed in.", *sorted(set(re.findall(r"Trio ?\d{4}|\b[5-9]\.\d+\.\d+\.\d{4}\b", page))))
-        print("\n".join(re.findall(r'apps\.android\.[\w.]+="[^"]*"', trio.settings())) or "No app settings yet.")
+        print("\n".join(re.findall(r'(?:apps\.android\.|voice\.ns\.hf\.block)[\w.]*="[^"]*"', trio.settings())) or "No app settings yet.")
     elif mode == "install":
         install()
     elif mode == "log":

@@ -18,12 +18,14 @@
 
 **Wake word** (`Detector.java`). Two microWakeWord models listen together. "Okay Nabu" is strict. "Hey Nabu" is looser: it also recognises "Okay Nabu", but on its own it takes "hey man" for "Hey Nabu". So a third, very small network (`Check.java`, `models/check.bin`) looks at the last second of sound and decides whether it really was "Nabu". It only runs when one of the others is already sure. The Trio wakes when:
 
-- the strict model is at least 90% sure and the check does not object, or
-- the loose one is at least 97% sure and the check is at least 85% sure.
+- the strict model is at least 60% sure and the check does not object, or
+- the loose one is at least 80% sure and the check is at least 75% sure.
 
-These are the limits for *Normal*. *Wakes up* on the Settings page has a stricter and a looser step. On recorded voices, *More easily* catches about 4 to 5 in 100 more, and is fooled by similar phrases about half as often again.
+These are the limits for *Normal*. *Wakes up* on the Settings page has a stricter and a looser step.
 
-Measured with computer-generated voices: of 1,400 clips from deep to very high voices, 93 to 98% of "Okay Nabu" and 87 to 95% of "Hey Nabu" woke it, with the highest voices at the lower end. Of 508 noisy clips of similar phrases such as "hey now" and "okay maybe", 11 woke it wrongly, and none of the 13 "hey man". There were no false alarms in 4.4 hours of recorded dinner-party chatter. The measurements are a guide, not a promise for your room.
+**The Trio's microphone and NoiseBlock.** Poly's NoiseBlock keeps the microphone completely silent until the Trio is sure someone is speaking. That is good for meetings, but it cuts off the start of "Okay Nabu", and it did so most for higher and quieter voices. `tools/trio.py install` therefore turns it off (`voice.ns.hf.block`), and `undo` turns it back on. Models trained in real rooms also dislike perfect digital silence, so the app adds very faint noise to what the detector hears. Home Assistant gets the sound without that noise.
+
+Measured in a simulation of the Trio's microphone with computer-generated voices, on *Normal*: about 99% of wake words in low voices and 93% in high voices were heard. When the start was cut off, it was about 90% and 80%. Of noisy clips of similar phrases such as "hey now" and "okay maybe", about 4 to 5 in 100 woke it wrongly. There were no false alarms in 4.2 hours of recorded dinner-party chatter. The measurements are a guide, not a promise for your room.
 
 **A request** (`VoiceCall.java`, `endpoint.py`). After the wake word the app opens a direct SIP call to Home Assistant, sends the microphone as Opus and plays what comes back. The microphone stays open while connecting, so nothing you say in the same breath is lost. No SIP account or server is involved, and the Trio's own lines are not used.
 
@@ -51,7 +53,7 @@ Measured with computer-generated voices: of 1,400 clips from deep to very high v
 
 **Timers and alarms** (`Alarm.java`, `alarms.py`). Timers are Home Assistant's own. It has no alarm clock, so the component adds sentences for one and saves the times. The Trio counts down by itself and rings by itself, so a lost connection does not matter.
 
-**Music commands** (`homeassistant/automations/make.py`) are sentence triggers. Two triggers that match the same phrase would both run, so `check.py` tests for that. The spoken reply is released first, because starting a song takes about 4 seconds.
+**Music commands** (`homeassistant/automations/make.py`) are sentence triggers. Two triggers that match the same phrase would both run, so `check.py` tests for that. The spoken reply is released first, because starting a song takes about 4 seconds. "Like this song" presses the button *Favorite current song* that Music Assistant adds for the player. That also likes the song in the music service, on the account Music Assistant signs in with.
 
 ## Security
 

@@ -381,6 +381,8 @@ final class Music implements Screen.Remote {
         synchronized(lock){
             s=songs.peek();
             if(s==null||!running||held||!s.ready){lock.wait(200);return;}
+            // What was left in the speaker when it was silenced comes first.
+            if(out!=null&&!rebuild&&head()<written)awake(out);
             if(!s.data.isEmpty()){
                 if(!s.begun){
                     if(rebuild||out==null||outRate!=s.rate||outChannels!=s.channels){if(!prepare(s))return;}
@@ -397,14 +399,17 @@ final class Music implements Screen.Remote {
         if(finished){log("queue finished");status("STMu",0);}
         if(piece!=null)push(to,piece,s.channels*2);
     }
+    private static void awake(AudioTrack t){if(t.getPlayState()!=AudioTrack.PLAYSTATE_PLAYING)t.play();}
     /** Writes only what fits, so a paused speaker can never block this thread. */
     private void push(AudioTrack to,byte[] piece,int frame)throws InterruptedException{
         for(int at=0;at<piece.length;){
             synchronized(lock){
                 if(!on||rebuild||to!=out)return;
+                if(!running||held){lock.wait(15);continue;}
+                // Before looking for space: a speaker silenced while full never gets any.
+                awake(to);
                 long space=(room-(written-head()))*frame;
-                if(!running||held||space<=0){lock.wait(15);continue;}
-                if(to.getPlayState()!=AudioTrack.PLAYSTATE_PLAYING)to.play();
+                if(space<=0){lock.wait(15);continue;}
                 int n=to.write(piece,at,(int)Math.min(space,piece.length-at));
                 if(n<0){log("write "+n);rebuild=true;return;}
                 at+=n;written+=n/frame;

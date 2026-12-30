@@ -37,6 +37,7 @@ NUM=r"""{% set w = {'zero':0,'five':5,'ten':10,'fifteen':15,'twenty':20,'thirty'
 {% elif s | regex_search('max|full|all the way|highest|loudest|top') %}{{ 5 if down else 100 }}
 {% elif s | regex_search('min|lowest|quietest') %}5
 {% elif down %}{{ [old - 10, 5] | max }}{% elif up %}{{ [old + 10, 100] | min }}{% else %}-1{% endif %}""".replace("PLAYER",P)
+LIKE="button."+P.split(".")[1]+"_favorite_current_song"
 now="state_attr('%s','media_title')"%P
 wanted=lambda p:[{"condition":"template","value_template":"{{ want | regex_match('%s$') }}"%p}]
 when=lambda i,seq:{"conditions":[{"condition":"trigger","id":i}],"sequence":seq}
@@ -57,6 +58,7 @@ a={
   trig("level","[(can|could) you] [please] [(set|turn|change|put)] [the] [(music|song|speaker)] volume [(to|at)] {level}","turn (it|the music) (up|down) to {level}"),
   trig("max","[(can|could) you] (max|max out|maximise|maximize) [(the|your)] volume","[(can|could) you] turn (it|the music) all the way up","(full|maximum) volume"),
   trig("what","what (song|track|music) is (this|playing|that)","(whats|what's|what is) (playing|this song)","who (sings|is singing|made) this [song]","what is this song"),
+  trig("like","like (this|the|that) [(song|track|one|music)]","(i|we) (like|love) (this|that|the) (song|track|one|music)","i (like|love) (this|it)","like it","[(can|could) you] [please] add (this|it) [song] to [(my|the)] (likes|liked songs|favourites|favorites)","(favourite|favorite) (this|it) [song]","thumbs up","save this [song]"),
  ],
  "conditions":[],
  "actions":[{"choose":[
@@ -85,6 +87,12 @@ a={
      "then":[act("media_player.volume_set",volume_level="{{ (n | int) / 100 }}"),say("Volume {{ n }}.")],"else":[say("Sorry, what volume?")]}]),
   when("max",[act("media_player.volume_set",volume_level=1),say("Full volume.")]),
   when("what",[say("{% if is_state('"+P+"','playing') or is_state('"+P+"','paused') %}This is {{ "+now+" }} by {{ state_attr('"+P+"','media_artist') }}.{% else %}Nothing is playing.{% endif %}")]),
+  # Music Assistant's own button: also puts a real Like on the song in the music service.
+  when("like",[{"if":[{"condition":"template","value_template":"{{ states('"+P+"') in ['playing','paused'] and "+now+" is not none }}"}],
+     "then":[{"variables":{"song":"{{ "+now+" }}","liked":False}},
+      # If the press fails, the inner steps stop there and "liked" stays false.
+      {"sequence":[{"action":"button.press","target":{"entity_id":LIKE}},{"variables":{"liked":True}}],"continue_on_error":True},
+      say("{{ 'Added ' ~ song ~ ' to your liked songs.' if liked else 'Sorry, I could not like that one.' }}")],"else":[say("Nothing is playing.")]}]),
  ]}]}
 # Music Assistant handles these in order, so a stop said while a song is still loading lands after it.
 E="trigger.event.data."

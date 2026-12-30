@@ -217,6 +217,6 @@ Coming from a version before 0.9: the setting `phone:` in `configuration.yaml` i
 
 ## 10. Going back
 
-- **Remove the app:** `python3 tools/trio.py undo`. Poly's own screen returns.
+- **Remove the app:** `python3 tools/trio.py undo`. Poly's own screen returns, and NoiseBlock is turned back on.
 - **Remove the Home Assistant part:** delete the `trio_local` block from `configuration.yaml`, remove it in HACS (or delete its folder), delete the two music automations, and restart.
 - **Start completely fresh:** factory reset, as in step 1.
