@@ -149,7 +149,7 @@ The log never contains audio or words. To see what was understood, turn on **deb
 
 **Two volumes.** The assistant has its own, 40% at first. Change it on the Settings page, with the Trio's volume keys while it is talking, or by saying "set your voice volume to 60%" or "speak up". At any other time the keys set the music, as does "set volume to 60%".
 
-**Timers and alarms.** Say "set a pizza timer for 10 minutes", "how long is left on the pizza timer", "wake me at 6:30", "cancel my alarm". They ring on the Trio, at 40% or louder, for up to 3 minutes. Tap anywhere or say "Okay Nabu" to stop. Alarms ring once; repeating ones are not possible. A running timer still rings if Home Assistant restarts meanwhile, but it can then no longer be cancelled by voice.
+**Timers and alarms.** Say "set a pizza timer for 10 minutes", "how long is left on the pizza timer", "wake me at 6:30", "cancel my alarm". They ring on the Trio, at 40% or louder, until someone taps the screen or says "Okay Nabu". After 10 minutes without either, it rings once a minute instead of without a pause. Alarms ring once; repeating ones are not possible. A running timer still rings if Home Assistant restarts meanwhile, but it can then no longer be cancelled by voice.
 
 **Lights and weather.** Tap the clock for the lights and scenes you exposed in step 3. The weather comes from Home Assistant's weather integration.
 

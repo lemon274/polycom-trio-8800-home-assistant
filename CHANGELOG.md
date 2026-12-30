@@ -1,5 +1,11 @@
 # Changes
 
+## 0.11.1
+
+**Update the app** (`./update.sh`). The Home Assistant part has not changed.
+
+- A timer or alarm rings until someone stops it. It used to give up after 3 minutes. After 10 minutes it rings once a minute.
+
 ## 0.11.0
 
 **Update both parts:** the app (`./update.sh`) and the Home Assistant part, then restart Home Assistant. If a firewall is between them, open TCP 15061 from the Trio to Home Assistant. If you use the music commands, run `make.py` and send both automations again (step 8).
