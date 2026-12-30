@@ -7,13 +7,51 @@ import java.io.*;
 /** Short feedback sounds, played from memory so they start quickly. Each of the four can come from its own set. */
 final class Sounds {
     static final int WAKE=0,THINK=1,NONE=2,ALARM=3,COUNT=4;
-    /** File names start with these. The words are for the options page. */
-    static final String[] SETS={"classic","droplet","maple","halo","ember","skip"},
-        ABOUT={"The original","Soft and round","Warm and woody","Bright and glassy","Slow and mellow","Quick and playful"};
+    /** The alarm picker also offers standalone loops. Keep these out of All and the voice tabs. */
+    static final class Choice {
+        final String id,about;
+        Choice(String id,String about){this.id=id;this.about=about;}
+    }
+    static final Choice[] SETS={
+        new Choice("classic","The original"),
+        new Choice("bamboo","Hollow wood taps"),
+        new Choice("tide","Water bubbles"),
+        new Choice("finch","Bird whistles"),
+        new Choice("velvet","Soft piano"),
+        new Choice("orbit","Synth swells"),
+        new Choice("droplet","Soft and round"),
+        new Choice("maple","Warm and woody"),
+        new Choice("halo","Bright and glassy"),
+        new Choice("ember","Slow and mellow"),
+        new Choice("skip","Quick and playful")
+    };
+    static final Choice[] ALARMS={
+        new Choice("velvet","Gentle morning piano"),
+        new Choice("tide","Rolling handpan"),
+        new Choice("finch","Morning birdsong"),
+        new Choice("harp","Cascading strings"),
+        new Choice("sunny","Bright ukulele"),
+        new Choice("orbit","Shimmering synth"),
+        new Choice("bamboo","Lively marimba"),
+        new Choice("station","Deep clock chimes"),
+        new Choice("clockwork","Mechanical bells"),
+        new Choice("beacon","Digital timer"),
+        new Choice("classic","Original wake chime × 3"),
+        new Choice("droplet","Droplet wake chime × 3"),
+        new Choice("maple","Maple wake chime × 3"),
+        new Choice("halo","Halo wake chime × 3"),
+        new Choice("ember","Ember wake chime × 3"),
+        new Choice("skip","Skip wake chime × 3")
+    };
+    private static boolean available(int kind,String set){
+        if(OFF.equals(set))return kind!=ALARM;
+        for(Choice choice:kind==ALARM?ALARMS:SETS)if(choice.id.equals(set))return true;
+        return false;
+    }
     static final String OFF="off";
     private static final String[] KINDS={"wake","thinking","gave-up","alarm"};
     private static final int RATE=24000;
-    private static final String[] chosen={SETS[0],SETS[0],SETS[0],SETS[0]};
+    private static final String[] chosen={SETS[0].id,SETS[0].id,SETS[0].id,SETS[0].id};
     private static final short[][] pcm=new short[COUNT][];
     private AudioTrack track;
 
@@ -23,9 +61,9 @@ final class Sounds {
         SharedPreferences saved=saved(c);
         for(int i=0;i<COUNT;i++)if(pcm[i]==null){
             // Until one is picked, the alarm goes with the wake sound.
-            String set=saved.getString("sound-"+KINDS[i],i==ALARM&&!OFF.equals(chosen[WAKE])?chosen[WAKE]:SETS[0]);
+            String set=saved.getString("sound-"+KINDS[i],i==ALARM&&!OFF.equals(chosen[WAKE])?chosen[WAKE]:SETS[0].id);
             // A later version may no longer have the saved set.
-            if(!OFF.equals(set)&&!java.util.Arrays.asList(SETS).contains(set))set=SETS[0];
+            if(!available(i,set))set=SETS[0].id;
             pcm[i]=read(c,set,i);chosen[i]=set;
         }
     }

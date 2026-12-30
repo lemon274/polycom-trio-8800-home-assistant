@@ -39,7 +39,9 @@ Measured with computer-generated voices: of 1,400 clips from deep to very high v
 
 **The screen** (`Face.java`, state in `Screen.java`). A clock when idle, dimmed after a minute and very dim at night (`Look.java` has the choices from the Settings page). A song shows its title, cover and progress, which the Trio asks Music Assistant for (TCP 9000, picture from 8097). During a request, Home Assistant sends the words it understood and the answer as SIP `MESSAGE`s inside the call. They are never logged or stored on the Trio.
 
-**Sounds** (`Sounds.java`, `Options.java`). `app/sounds/make.py` makes the classic set and brings the others in `app/sounds/sets/` to the same loudness. To add a set, put its three wav files there and its name in `Sounds.java`.
+**Sounds** (`Sounds.java`, `Options.java`). In Settings → Sounds, use the arrows at the bottom to change pages. All selects a complete set. The Alarm tab also has standalone choices and controls both timers and alarms. Tap a sound to hear one preview and save it. Thinking and alarms repeat during use.
+
+`app/sounds/make.py` generates Classic and levels the voice cues in `app/sounds/sets/`. Each set has `<name>-wake.wav`, `<name>-thinking.wav` and `<name>-gave-up.wav`. Put a dedicated loop in `app/sounds/alarms/<name>-alarm.wav` at its intended volume. A set without one uses three wake chimes and a pause. Use 24 kHz mono 16-bit PCM WAVs. Register complete sets in both `SETS` and `ALARMS` in `Sounds.java`, and standalone loops only in `ALARMS`.
 
 **Music** (`Music.java`). The app acts as a Squeezelite player for Music Assistant and plays plain 16-bit PCM. It connects out to Home Assistant, so it works across subnets. Talking to the Trio freezes the song and it carries on afterwards, unless you said stop.
 
