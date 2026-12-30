@@ -1,5 +1,11 @@
 # Changes
 
+## 0.13.3
+
+**Update the app** (`./update.sh`). The Home Assistant part has not changed since 0.13.1.
+
+- **Fixed:** after a restart the Trio stayed on Poly's screen until someone pressed Home. The app now comes back by itself within seconds, also when Poly's screen covers it again in the first ten minutes. If you opened Poly's screen yourself from Settings, it leaves it alone.
+
 ## 0.13.2
 
 **Update the app** (`./update.sh`). The Home Assistant part has not changed since 0.13.1.

@@ -11,7 +11,7 @@ import java.util.*;
 /** The screen. Opening it always starts listening. */
 public final class MainActivity extends Activity {
     private static final TimeZone ZONE=TimeZone.getTimeZone(Config.TIME_ZONE);
-    private static final int BRIGHT_MS=60000;
+    private static final int BRIGHT_MS=60000,SETTLING_MS=600000;
     /** On screen right now. */
     static volatile boolean shown;
     private Face face;
@@ -145,5 +145,9 @@ public final class MainActivity extends Activity {
         startService(new Intent(this,Listener.class));
         face.removeCallbacks(update);update.run();
     }
-    protected void onPause(){shown=false;options.close();home.close();face.removeCallbacks(update);super.onPause();}
+    protected void onPause(){
+        shown=false;options.close();home.close();face.removeCallbacks(update);super.onPause();
+        // Poly's screen covers this one more than once in the first minutes after a restart. Going there by hand is remembered, and left alone.
+        if(SystemClock.elapsedRealtime()<SETTLING_MS)startService(new Intent(this,Listener.class).putExtra("restarted",true));
+    }
 }

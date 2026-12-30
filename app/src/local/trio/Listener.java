@@ -57,8 +57,10 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
     }
     public IBinder onBind(Intent i){return null;}
     public int onStartCommand(Intent intent,int flags,int startId){
-        if(worker!=null)return START_STICKY;
         manager=(AudioManager)getSystemService(AUDIO_SERVICE);
+        // Before anything else: after a restart Android opens the app first, so it is already listening when this arrives.
+        if(intent!=null&&intent.getBooleanExtra("restarted",false))reopen();
+        if(worker!=null)return START_STICKY;
         PendingIntent show=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),0);
         startForeground(11,new Notification.Builder(this).setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Trio Local").setContentText("Listening for Okay Nabu").setOngoing(true).setContentIntent(show).build());
@@ -85,7 +87,6 @@ public final class Listener extends Service implements VoiceCall.Audio, Ears.Sou
             if(lock.isHeld())lock.release();
         }},"TrioVoice");
         worker.start();
-        if(intent!=null&&intent.getBooleanExtra("restarted",false))reopen();
         return START_STICKY;
     }
     private void trouble(String shown,Throwable why){if(running){Screen.problem=shown;log("trouble: "+why);}}
