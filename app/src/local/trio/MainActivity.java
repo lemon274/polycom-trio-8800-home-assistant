@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
         Look.load(this);
         // Without this the keys change the ringtone whenever nothing is playing.
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        bared=SystemClock.elapsedRealtime();
         face=new Face(this,ZONE);home=new Home(this);
         options=new Options(this,new Runnable(){public void run(){poly();}});
         android.widget.FrameLayout both=new android.widget.FrameLayout(this);
@@ -67,6 +68,26 @@ public final class MainActivity extends Activity {
     private void bare(){
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
+    /**
+     * Android can ignore that while Poly's screen is making way, and asking for the same thing again does nothing. So let go first, then ask.
+     * Sometimes it also opens this screen without giving it the focus. Then the buttons stay and no keys arrive, so come to the front once more.
+     */
+    private void stayBare(){
+        long now=SystemClock.elapsedRealtime();
+        if(barings>=5||now-bared<2000)return;
+        android.util.DisplayMetrics all=new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(all);
+        if(face.getHeight()==0)return;
+        if(face.getHeight()>=all.heightPixels){barings=0;return;}
+        bared=now;barings++;
+        boolean focus=hasWindowFocus();
+        android.util.Log.i("TrioLocal","hiding the Android buttons again, focus="+focus);
+        if(!focus){startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));return;}
+        getWindow().getDecorView().setSystemUiVisibility(0);
+        face.postDelayed(new Runnable(){public void run(){bare();}},150);
+    }
+    private long bared;
+    private int barings;
     @Override public void onWindowFocusChanged(boolean has){super.onWindowFocusChanged(has);if(has)bare();}
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(options.open()||home.open())lively=SystemClock.elapsedRealtime();
@@ -113,7 +134,7 @@ public final class MainActivity extends Activity {
         if(home.open())home.refresh();
         String key=face.key();
         if(!key.equals(drawn)){drawn=key;face.invalidate();}
-        dim();
+        dim();stayBare();
         // The wake word shares this processor, so only move when there is something to see.
         face.postDelayed(this,Screen.phase!=Screen.IDLE||Screen.ringing!=null?50:200);
     }};

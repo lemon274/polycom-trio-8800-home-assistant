@@ -1,5 +1,11 @@
 # Changes
 
+## 0.13.2
+
+**Update the app** (`./update.sh`). The Home Assistant part has not changed since 0.13.1.
+
+- Now and then Android's buttons stayed on the screen after an update or a restart. The app now notices and tries again to hide them.
+
 ## 0.13.1
 
 **Update both parts:** the app (`./update.sh`) and the Home Assistant part, then restart Home Assistant.
